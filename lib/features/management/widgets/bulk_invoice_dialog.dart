@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
@@ -10,6 +11,13 @@ import '../../../data/providers/fee_schedule_provider.dart';
 
 class BulkInvoiceDialog extends ConsumerStatefulWidget {
   const BulkInvoiceDialog({super.key});
+
+  /// Chuẩn hóa đơn giá VNĐ có dấu chấm/phẩy phân cách nghìn (VD: "16.500" -> 16500)
+  static double parseVndRate(String raw, double fallback) {
+    final digitsOnly = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly.isEmpty) return fallback;
+    return double.tryParse(digitsOnly) ?? fallback;
+  }
 
   @override
   ConsumerState<BulkInvoiceDialog> createState() => _BulkInvoiceDialogState();
@@ -67,6 +75,13 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
     }
   }
 
+  /// Chuẩn hóa đơn giá VNĐ có dấu chấm/phẩy phân cách nghìn (VD: "16.500" -> 16500)
+  static double parseVndRate(String raw, double fallback) {
+    final digitsOnly = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly.isEmpty) return fallback;
+    return double.tryParse(digitsOnly) ?? fallback;
+  }
+
   Future<void> _runDryRunValidation() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -74,9 +89,9 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
 
     try {
       final period = _periodController.text.trim();
-      final mgmtRate = double.tryParse(_mgmtRateController.text.trim()) ?? 10000;
-      final electricRate = double.tryParse(_electricRateController.text.trim()) ?? 3500;
-      final waterRate = double.tryParse(_waterRateController.text.trim()) ?? 18000;
+      final mgmtRate = parseVndRate(_mgmtRateController.text, 16500);
+      final electricRate = parseVndRate(_electricRateController.text, 3500);
+      final waterRate = parseVndRate(_waterRateController.text, 18000);
 
       final result = await ref.read(managementRepositoryProvider).validateMonthlyBulkInvoices(
             period: period,
@@ -112,9 +127,9 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
 
     try {
       final period = _periodController.text.trim();
-      final mgmtRate = double.tryParse(_mgmtRateController.text.trim()) ?? 10000;
-      final electricRate = double.tryParse(_electricRateController.text.trim()) ?? 3500;
-      final waterRate = double.tryParse(_waterRateController.text.trim()) ?? 18000;
+      final mgmtRate = parseVndRate(_mgmtRateController.text, 16500);
+      final electricRate = parseVndRate(_electricRateController.text, 3500);
+      final waterRate = parseVndRate(_waterRateController.text, 18000);
 
       final result = await ref.read(managementRepositoryProvider).generateValidBulkInvoices(
             period: period,
@@ -239,34 +254,55 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
               TextFormField(
                 controller: _electricRateController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\s]')),
+                ],
                 decoration: const InputDecoration(
                   labelText: 'Đơn giá điện (đ/kWh) *',
                   prefixIcon: Icon(Icons.bolt_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (val) => val == null || val.trim().isEmpty ? 'Vui lòng nhập giá điện' : null,
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) return 'Vui lòng nhập giá điện';
+                  if (parseVndRate(val, 0) <= 0) return 'Đơn giá điện phải lớn hơn 0';
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _waterRateController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\s]')),
+                ],
                 decoration: const InputDecoration(
                   labelText: 'Đơn giá nước (đ/m³) *',
                   prefixIcon: Icon(Icons.water_drop_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (val) => val == null || val.trim().isEmpty ? 'Vui lòng nhập giá nước' : null,
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) return 'Vui lòng nhập giá nước';
+                  if (parseVndRate(val, 0) <= 0) return 'Đơn giá nước phải lớn hơn 0';
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _mgmtRateController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\s]')),
+                ],
                 decoration: const InputDecoration(
                   labelText: 'Phí quản lý (đ/m²) *',
                   prefixIcon: Icon(Icons.apartment_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (val) => val == null || val.trim().isEmpty ? 'Vui lòng nhập phí quản lý' : null,
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) return 'Vui lòng nhập phí quản lý';
+                  if (parseVndRate(val, 0) <= 0) return 'Phí quản lý phải lớn hơn 0';
+                  return null;
+                },
               ),
             ],
           ),

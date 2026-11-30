@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
+import '../../../core/router/route_names.dart';
 import '../../../core/services/push_notification_service.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -16,6 +17,7 @@ import '../../../core/widgets/app_snack_bar.dart';
 import '../../../data/models/notification_model.dart';
 import '../../../data/providers/auth_provider.dart';
 import '../../../data/providers/notification_provider.dart';
+import '../../../data/providers/resident_apartment_provider.dart';
 
 /// Màn hình Trung tâm Thông báo & Nhắc nhở dành cho Cư dân.
 class NotificationCenterScreen extends ConsumerStatefulWidget {
@@ -277,13 +279,22 @@ class _NotificationCard extends ConsumerWidget {
           if (!context.mounted) return;
 
           final currentUser = ref.read(authProvider).valueOrNull;
+          if (!(currentUser?.isManagement ?? false) &&
+              notification.apartmentId != null &&
+              notification.apartmentId!.isNotEmpty) {
+            ref
+                .read(selectedApartmentIdProvider.notifier)
+                .selectApartment(notification.apartmentId!);
+          }
           final targetRoute = ref
               .read(pushNotificationServiceProvider)
               .resolveRouteFromNotification(
-                {'type': notification.type},
+                {'type': notification.type, ...notification.payload},
                 currentUser?.role,
               );
-          if (targetRoute.isNotEmpty) {
+          if (targetRoute.isNotEmpty &&
+              targetRoute != AppRoutes.residentNotifications &&
+              targetRoute != AppRoutes.managementNotifications) {
             context.push(targetRoute);
           }
         },

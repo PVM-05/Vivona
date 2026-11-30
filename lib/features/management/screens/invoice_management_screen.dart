@@ -54,27 +54,41 @@ class _InvoiceManagementScreenState
 
   Future<void> _exportExcel(List<InvoiceModel> invoices) async {
     setState(() => _isExporting = true);
-    final activeBuilding = ref.read(activeBuildingProvider).value;
-    final buildingName = activeBuilding?.name ?? 'Tòa nhà Vivona';
-    final period = invoices.isNotEmpty ? invoices.first.period : 'Tất cả';
+    try {
+      final activeBuilding = ref.read(activeBuildingProvider).value;
+      final buildingName = activeBuilding?.name ?? 'Tòa nhà Vivona';
+      final period = invoices.isNotEmpty ? invoices.first.period : 'Tất cả';
 
-    final service = AccountingExportService();
-    final path = await service.exportAndShare(
-      invoices: invoices,
-      buildingName: buildingName,
-      period: period,
-    );
-    if (!mounted) return;
-    setState(() => _isExporting = false);
-
-    if (path != null) {
-      AppSnackBar.showSuccess(
-        context,
-        'Đã xuất báo cáo đối soát Excel thành công!',
+      final service = AccountingExportService();
+      final path = await service.exportAndShare(
+        invoices: invoices,
+        buildingName: buildingName,
+        period: period,
       );
-    } else {
-      AppSnackBar.showError(context, 'Lỗi khi xuất file Excel.');
+      if (!mounted) return;
+
+      if (path != null) {
+        AppSnackBar.showSuccess(
+          context,
+          'Đã xuất báo cáo đối soát Excel thành công!',
+        );
+      } else {
+        AppSnackBar.showError(context, 'Lỗi khi xuất file Excel.');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Lỗi khi xuất file Excel: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
     }
+  }
+
+  bool _isDebtStatus(String status) {
+    final s = status.toLowerCase();
+    return s == 'unpaid' || s == 'overdue' || s == 'pending';
   }
 
   List<InvoiceModel> _filterInvoices(List<InvoiceModel> invoices) {
@@ -83,7 +97,7 @@ class _InvoiceManagementScreenState
           inv.status != 'pending_confirmation') {
         return false;
       }
-      if (_statusFilter == 'unpaid' && inv.status != 'unpaid') {
+      if (_statusFilter == 'unpaid' && !_isDebtStatus(inv.status)) {
         return false;
       }
       if (_statusFilter == 'paid' && inv.status != 'paid') {
@@ -109,7 +123,7 @@ class _InvoiceManagementScreenState
     final pendingConfirmationCount = allInvoices
         .where((i) => i.status == 'pending_confirmation')
         .length;
-    final unpaidCount = allInvoices.where((i) => i.status == 'unpaid').length;
+    final unpaidCount = allInvoices.where((i) => _isDebtStatus(i.status)).length;
     final paidCount = allInvoices.where((i) => i.status == 'paid').length;
     final colorScheme = Theme.of(context).colorScheme;
 

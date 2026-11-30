@@ -45,13 +45,28 @@ final accountingWorkstationRowsProvider =
   final rawInvoicesAsync = ref.watch(accountingWorkstationRawInvoicesProvider);
   final filter = ref.watch(accountingWorkstationFilterProvider);
   final selectedIds = ref.watch(selectedInvoiceIdsProvider);
+  final residents = ref.watch(residentsProvider).valueOrNull ?? const [];
+
+  final residentNameByApartmentId = <String, String>{};
+  for (final resident in residents) {
+    final name = resident.fullName.trim();
+    if (name.isEmpty) continue;
+    if (resident.apartment != null) {
+      residentNameByApartmentId.putIfAbsent(resident.apartment!.id, () => name);
+    }
+    for (final apt in resident.apartments) {
+      if (apt.apartmentId.isNotEmpty) {
+        residentNameByApartmentId.putIfAbsent(apt.apartmentId, () => name);
+      }
+    }
+  }
 
   return rawInvoicesAsync.whenData((invoices) {
     final rows = invoices.map((inv) {
       final isSelected = selectedIds.contains(inv.id);
       return InvoiceTableRowItem.fromInvoice(
         inv,
-        residentName: 'Cư dân căn hộ',
+        residentName: residentNameByApartmentId[inv.apartmentId] ?? 'Cư dân căn hộ',
         isSelected: isSelected,
       );
     }).where((item) => filter.matches(item)).toList();

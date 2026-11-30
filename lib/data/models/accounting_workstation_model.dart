@@ -19,12 +19,15 @@ class AccountingWorkstationFilter {
     String? period,
     String? status,
     String? buildingId,
+    bool clearPeriod = false,
+    bool clearStatus = false,
+    bool clearBuildingId = false,
   }) {
     return AccountingWorkstationFilter(
       searchQuery: searchQuery ?? this.searchQuery,
-      period: period ?? this.period,
-      status: status ?? this.status,
-      buildingId: buildingId ?? this.buildingId,
+      period: clearPeriod ? null : (period ?? this.period),
+      status: clearStatus ? null : (status ?? this.status),
+      buildingId: clearBuildingId ? null : (buildingId ?? this.buildingId),
     );
   }
 
@@ -103,7 +106,10 @@ class InvoiceTableRowItem {
     switch (status.toLowerCase()) {
       case 'paid':
         return 'Đã thanh toán';
+      case 'pending_confirmation':
+        return 'Chờ xác nhận';
       case 'unpaid':
+      case 'pending':
         return 'Chờ thanh toán';
       case 'overdue':
         return 'Quá hạn';

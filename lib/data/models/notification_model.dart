@@ -28,6 +28,11 @@ class NotificationModel {
       type == 'invoice_due_soon' ||
       type == 'invoice_due_today' ||
       type == 'invoice_overdue' ||
+      type == 'invoice_reminder' ||
+      type == 'payment_reminder' ||
+      type == 'payment_confirmed' ||
+      type == 'payment_success' ||
+      type == 'invoice_paid' ||
       type == 'new_invoice';
 
   bool get isAnnouncement => type == 'announcement';
@@ -39,8 +44,15 @@ class NotificationModel {
       case 'invoice_due_soon':
       case 'invoice_due_today':
       case 'invoice_overdue':
+      case 'invoice_reminder':
+      case 'payment_reminder':
+      case 'payment_confirmed':
+      case 'payment_success':
+      case 'invoice_paid':
       case 'new_invoice':
         return 'Hóa đơn';
+      case 'amenity_promoted':
+        return 'Tiện ích';
       case 'equipment_maintenance':
         return 'Bảo trì';
       case 'issue_update':

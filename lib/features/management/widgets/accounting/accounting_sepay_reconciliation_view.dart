@@ -109,7 +109,13 @@ Future<void> showManualMatchTransactionDialog(
     symbol: 'đ',
     decimalDigits: 0,
   );
-  final allInvoices = ref.read(invoicesProvider).value ?? [];
+  var allInvoices = ref.read(invoicesProvider).valueOrNull ?? [];
+  if (allInvoices.isEmpty) {
+    try {
+      allInvoices = await ref.read(invoicesProvider.future);
+    } catch (_) {}
+  }
+  if (!context.mounted) return;
   final unpaidInvoices =
       allInvoices
           .where((inv) => inv.status != 'paid' && inv.status != 'cancelled')

@@ -384,17 +384,25 @@ class _ResidentAmenitiesScreenState
         statusLabel = 'Đang sử dụng';
       case 'pending_payment':
         statusColor = AppTheme.getSemanticWarning(context);
-        statusLabel = 'Chờ đặt cọc';
+        statusLabel = booking.depositAmount > 0 ? 'Chờ thanh toán/cọc' : 'Chờ thanh toán';
       case 'waitlist':
         statusColor = AppTheme.getSemanticSecondary(context);
         statusLabel = 'Danh sách chờ';
       case 'cancelled':
         statusColor = AppTheme.getSemanticError(context);
         statusLabel = 'Đã hủy';
+      case 'no_show':
+        statusColor = AppTheme.getSemanticError(context);
+        statusLabel = 'Vắng mặt';
+      case 'rejected':
+        statusColor = AppTheme.getSemanticError(context);
+        statusLabel = 'Từ chối';
       case 'completed':
-      default:
         statusColor = colorScheme.onSurfaceVariant;
         statusLabel = 'Hoàn thành';
+      default:
+        statusColor = colorScheme.onSurfaceVariant;
+        statusLabel = booking.status;
     }
 
     final depositColor = booking.depositStatus == 'received'

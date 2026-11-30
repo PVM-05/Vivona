@@ -34,6 +34,7 @@ class _ResidentCommunityScreenState
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final DateFormat _dateFormat = DateFormat('dd/MM/yyyy HH:mm');
+  final Set<String> _endorsingPetitionIds = {};
 
   @override
   void initState() {
@@ -98,6 +99,7 @@ class _ResidentCommunityScreenState
   }
 
   Future<void> _endorse(PetitionModel petition, String apartmentId) async {
+    if (_endorsingPetitionIds.contains(petition.id)) return;
     final authUser = ref.read(authProvider).valueOrNull;
     if (authUser == null) {
       if (mounted) {
@@ -109,6 +111,7 @@ class _ResidentCommunityScreenState
       return;
     }
 
+    _endorsingPetitionIds.add(petition.id);
     try {
       final repo = ref.read(communityRepositoryProvider);
       final res = await repo.endorsePetition(
@@ -141,6 +144,8 @@ class _ResidentCommunityScreenState
       if (mounted) {
         AppSnackBar.showError(context, formatErrorMessage(e));
       }
+    } finally {
+      _endorsingPetitionIds.remove(petition.id);
     }
   }
 

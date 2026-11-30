@@ -42,6 +42,7 @@ class _MfaChallengeScreenState extends ConsumerState<MfaChallengeScreen> {
   }
 
   Future<void> _handleVerify() async {
+    if (_isLoading) return;
     final code = _codeController.text.trim();
     if (code.length != 6) {
       setState(() {

@@ -89,6 +89,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
   }
 
   Future<void> _verifyOtp([String? token]) async {
+    if (_isLoading) return;
     final otpToVerify = token ?? _currentOtp;
     if (otpToVerify.length != 6) {
       setState(() {

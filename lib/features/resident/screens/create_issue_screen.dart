@@ -13,6 +13,7 @@ import '../../../core/utils/issue_smart_triage_engine.dart';
 import '../../../core/widgets/app_form_scaffold.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../data/providers/handbook_provider.dart';
 import '../../../data/providers/resident_apartment_provider.dart';
 import '../../../data/providers/resident_issue_provider.dart';
 import '../../../data/repositories/issue_repository.dart';
@@ -91,8 +92,23 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
     }
   }
 
-  Future<void> _callHotline() =>
-      _callNumber('02439998888', 'Hotline Ban Quản Lý (24/7)');
+  Future<void> _callHotline() {
+    final contacts = ref.read(emergencyContactsProvider).valueOrNull ?? const [];
+    final mgmtContact = contacts
+        .where((c) {
+          final name = c.name.toLowerCase();
+          return name.contains('quản lý') ||
+              name.contains('bql') ||
+              name.contains('hotline') ||
+              name.contains('lễ tân');
+        })
+        .firstOrNull ??
+        contacts.firstOrNull;
+    final phone = (mgmtContact?.phone.trim().isNotEmpty ?? false)
+        ? mgmtContact!.phone.trim()
+        : '19001000';
+    return _callNumber(phone, mgmtContact?.name ?? 'Hotline Ban Quản Lý (24/7)');
+  }
   Future<void> _callFireEmergency() =>
       _callNumber('114', 'Cứu hỏa & Cứu nạn PCCC');
   Future<void> _callMedicalEmergency() => _callNumber('115', 'Cấp cứu y tế');
@@ -105,6 +121,8 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
         imageQuality: 80,
+        maxWidth: 1600,
+        maxHeight: 1600,
       );
       if (image != null) {
         setState(() {
@@ -116,6 +134,8 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
         final XFile? image = await _picker.pickImage(
           source: ImageSource.gallery,
           imageQuality: 80,
+          maxWidth: 1600,
+          maxHeight: 1600,
         );
         if (image != null) {
           setState(() {
@@ -126,6 +146,8 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
         final List<XFile> images = await _picker.pickMultiImage(
           limit: remaining,
           imageQuality: 80,
+          maxWidth: 1600,
+          maxHeight: 1600,
         );
         if (images.isNotEmpty) {
           setState(() {

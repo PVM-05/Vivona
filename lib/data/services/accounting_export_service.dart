@@ -1,9 +1,7 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+import '../../core/utils/cross_platform_file_export.dart';
 import '../models/invoice_model.dart';
 
 /// Dịch vụ xuất dữ liệu đối soát kế toán và danh sách hóa đơn theo chuẩn Excel (.xlsx)
@@ -103,20 +101,15 @@ class AccountingExportService {
       period: period,
     );
 
-    final tempDir = await getTemporaryDirectory();
     final sanitizedPeriod = period.replaceAll('/', '_');
-    final fileName = 'Bao_cao_doi_soat_${sanitizedPeriod}_${DateTime.now().millisecondsSinceEpoch}.xlsx';
-    final filePath = '${tempDir.path}/$fileName';
-    final file = File(filePath);
-    await file.writeAsBytes(bytes);
-
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(filePath)],
-        text: 'Báo cáo đối soát kế toán $buildingName - Kỳ $period',
-      ),
+    final fileName =
+        'Bao_cao_doi_soat_${sanitizedPeriod}_${DateTime.now().millisecondsSinceEpoch}.xlsx';
+    return saveAndShareBytes(
+      bytes: bytes,
+      fileName: fileName,
+      mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      shareText: 'Báo cáo đối soát kế toán $buildingName - Kỳ $period',
     );
-
-    return filePath;
   }
 }

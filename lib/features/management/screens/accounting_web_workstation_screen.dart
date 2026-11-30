@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,8 +10,10 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/action_runner.dart';
+import '../../../core/utils/cross_platform_file_export.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_card.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_skeleton_shimmer.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/role_guard.dart';
@@ -163,6 +168,9 @@ class _AccountingWebWorkstationScreenState
     return RoleGuard(
       permission: AppPermissions.accountingWorkstation,
       child: Scaffold(
+        appBar: Navigator.of(context).canPop()
+            ? AppBar(title: const Text('Bàn Kế Toán & Đối Soát'))
+            : null,
         body: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(accountingWorkstationRawInvoicesProvider);
@@ -309,12 +317,40 @@ class _AccountingWebWorkstationScreenState
               ),
             ),
             FilledButton.icon(
-              onPressed: () {
-                exportWorkstationToCsv(rows);
-                AppSnackBar.showSuccess(
-                  context,
-                  'Đã xuất dữ liệu ${rows.length} dòng thành công sang file bảng tính.',
-                );
+              onPressed: () async {
+                if (rows.isEmpty) {
+                  AppSnackBar.showInfo(
+                    context,
+                    'Không có dữ liệu hóa đơn nào để xuất.',
+                  );
+                  return;
+                }
+                try {
+                  final csvContent = exportWorkstationToCsv(rows);
+                  final bytes = Uint8List.fromList(utf8.encode(csvContent));
+                  final fileName =
+                      'so_cong_no_vivona_${DateTime.now().millisecondsSinceEpoch}.csv';
+                  final exported = await saveAndShareBytes(
+                    bytes: bytes,
+                    fileName: fileName,
+                    mimeType: 'text/csv',
+                    shareText: 'Sổ công nợ kế toán Vivona (${rows.length} dòng)',
+                  );
+                  if (!context.mounted) return;
+                  if (exported != null) {
+                    AppSnackBar.showSuccess(
+                      context,
+                      'Đã xuất dữ liệu ${rows.length} dòng thành công sang file bảng tính.',
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    AppSnackBar.showError(
+                      context,
+                      'Không thể xuất file bảng tính: $e',
+                    );
+                  }
+                }
               },
               icon: const Icon(Icons.file_download_outlined, size: 18),
               label: const Text('Xuất Excel'),
@@ -468,35 +504,10 @@ class _AccountingWebWorkstationScreenState
         builder: (context, constraints) {
           final isCompact = constraints.maxWidth < 800;
 
-          final searchField = TextField(
+          final searchField = AppSearchField(
             controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Tìm theo mã căn hộ, tên cư dân hoặc mã VietQR...',
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      tooltip: 'Xóa tìm kiếm',
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        ref
-                            .read(accountingWorkstationFilterProvider.notifier)
-                            .state = filter.copyWith(
-                          searchQuery: '',
-                        );
-                      },
-                    )
-                  : null,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 10,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: AppRadius.r8,
-                borderSide: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              isDense: true,
-            ),
+            hintText: 'Tìm theo mã căn hộ, tên cư dân hoặc mã VietQR...',
+            padding: EdgeInsets.zero,
             onChanged: (val) {
               ref.read(accountingWorkstationFilterProvider.notifier).state =
                   filter.copyWith(searchQuery: val);
@@ -530,7 +541,7 @@ class _AccountingWebWorkstationScreenState
             ],
             onChanged: (val) {
               ref.read(accountingWorkstationFilterProvider.notifier).state =
-                  filter.copyWith(period: val);
+                  filter.copyWith(period: val, clearPeriod: val == null);
             },
           );
 
@@ -559,6 +570,10 @@ class _AccountingWebWorkstationScreenState
                 child: Text('Đã thanh toán'),
               ),
               DropdownMenuItem<String?>(
+                value: 'pending_confirmation',
+                child: Text('Chờ xác nhận'),
+              ),
+              DropdownMenuItem<String?>(
                 value: 'unpaid',
                 child: Text('Chờ thanh toán'),
               ),
@@ -573,7 +588,7 @@ class _AccountingWebWorkstationScreenState
             ],
             onChanged: (val) {
               ref.read(accountingWorkstationFilterProvider.notifier).state =
-                  filter.copyWith(status: val);
+                  filter.copyWith(status: val, clearStatus: val == null);
             },
           );
 

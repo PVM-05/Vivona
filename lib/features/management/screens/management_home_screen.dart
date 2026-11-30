@@ -16,7 +16,6 @@ import '../../../core/widgets/font_size_sheet.dart';
 import '../../../core/widgets/maintenance_fund_card.dart';
 import '../../../core/widgets/pdpl_consent_dialog.dart';
 import '../../../core/widgets/sync_status_bar.dart';
-import '../../../data/models/notification_model.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/providers/auth_provider.dart';
 import '../../../data/providers/dashboard_providers.dart';
@@ -258,27 +257,8 @@ class _ManagementHomeScreenState extends ConsumerState<ManagementHomeScreen> {
       }
     });
 
-    ref.listen<AsyncValue<List<NotificationModel>>>(
-      notificationsStreamProvider,
-      (previous, next) {
-        if (previous?.hasValue == true && next.hasValue) {
-          final prevIds = previous!.value!.map((n) => n.id).toSet();
-          final newNotifs = next.value!.where(
-            (n) => !prevIds.contains(n.id) && !n.isRead,
-          );
-          for (final notif in newNotifs) {
-            ref
-                .read(pushNotificationServiceProvider)
-                .showSystemNotification(
-                  id: notif.id.hashCode,
-                  title: notif.title,
-                  body: notif.body,
-                  payload: notif.toJson(),
-                );
-          }
-        }
-      },
-    );
+    // Lưu ý: Thông báo hệ thống từ bảng `notifications` đã được điều phối tập trung tại
+    // `PushNotificationService.startRealtimeNotificationListener` (fcmTokenSyncProvider) để tránh đổ chuông trùng lặp.
 
     final currentUser = ref.watch(authProvider).value;
     final activeDelegations =

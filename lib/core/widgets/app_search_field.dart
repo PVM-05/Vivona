@@ -52,7 +52,10 @@ class _AppSearchFieldState extends State<AppSearchField> {
   void didUpdateWidget(AppSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
-      oldWidget.controller?.removeListener(_handleTextChanged);
+      _controller.removeListener(_handleTextChanged);
+      if (oldWidget.controller == null) {
+        _controller.dispose();
+      }
       _controller = widget.controller ?? TextEditingController();
       _hasText = _controller.text.isNotEmpty;
       _controller.addListener(_handleTextChanged);
@@ -114,6 +117,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
             onChanged: _onChanged,
             onSubmitted: (_) {
               _debounceTimer?.cancel();
+              widget.onChanged?.call(_controller.text);
               widget.onSubmitted?.call();
             },
             decoration: InputDecoration(

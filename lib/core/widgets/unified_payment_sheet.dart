@@ -145,8 +145,11 @@ class _UnifiedPaymentSheetState extends ConsumerState<UnifiedPaymentSheet> {
     }
   }
 
+  String? _lastVnpayBuildingId;
+
   Future<void> _startVnpayPayment(String bldId) async {
     if (_isSubmitting) return;
+    _lastVnpayBuildingId = bldId;
 
     setState(() {
       _isSubmitting = true;
@@ -170,9 +173,10 @@ class _UnifiedPaymentSheetState extends ConsumerState<UnifiedPaymentSheet> {
 
       if (paymentUrl != null && paymentUrl.isNotEmpty) {
         final uri = Uri.parse(paymentUrl);
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (!await canLaunchUrl(uri)) {
+          throw Exception('Không thể mở trình duyệt thanh toán VNPay trên thiết bị này.');
         }
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
 
         if (mounted) {
           setState(() {
@@ -308,7 +312,9 @@ class _UnifiedPaymentSheetState extends ConsumerState<UnifiedPaymentSheet> {
           errorMessage: _errorMessage,
           isSubmitting: _isSubmitting,
           onClose: () => Navigator.pop(context),
-          onRetry: _startPayment,
+          onRetry: _selectedMethod == 'vnpay'
+              ? () => _startVnpayPayment(_lastVnpayBuildingId ?? '')
+              : _startPayment,
         );
     }
   }

@@ -424,8 +424,17 @@ class PushNotificationService {
       switch (type) {
         case 'new_invoice':
         case 'invoice_due_reminder':
+        case 'invoice_due_soon':
+        case 'invoice_due_today':
+        case 'invoice_overdue':
+        case 'invoice_reminder':
+        case 'payment_reminder':
+        case 'payment_confirmed':
+        case 'payment_success':
         case 'invoice_paid':
           return AppRoutes.managementInvoices;
+        case 'amenity_promoted':
+          return AppRoutes.managementAmenities;
         case 'equipment_maintenance':
           return AppRoutes.managementEquipment;
         case 'issue_update':
@@ -453,13 +462,22 @@ class PushNotificationService {
     switch (type) {
       case 'new_invoice':
       case 'invoice_due_reminder':
+      case 'invoice_due_soon':
+      case 'invoice_due_today':
+      case 'invoice_overdue':
+      case 'invoice_reminder':
+      case 'payment_reminder':
+      case 'payment_confirmed':
+      case 'payment_success':
+      case 'invoice_paid':
         return AppRoutes.residentInvoices;
+      case 'amenity_promoted':
+        return AppRoutes.residentAmenities;
       case 'equipment_maintenance':
+      case 'announcement':
         return AppRoutes.residentHome;
       case 'issue_update':
         return AppRoutes.residentIssues;
-      case 'announcement':
-        return AppRoutes.residentHandbook;
       case 'meter_reading':
       case 'meter_reading_window':
         return AppRoutes.residentMeterReading;

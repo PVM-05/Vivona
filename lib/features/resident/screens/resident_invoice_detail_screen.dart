@@ -219,6 +219,11 @@ class _ResidentInvoiceDetailScreenState
                                   ),
                             ),
                           ),
+                          // Đảm bảo luôn hiển thị nút hành động khi nhúng trong Master-Detail (vùng 900-1320dp)
+                          if (widget.isEmbedded || MediaQuery.of(context).size.width >= 900) ...[
+                            const SizedBox(height: 24),
+                            _buildActionWidget(context, items),
+                          ],
                         ],
                       );
                     },
@@ -349,6 +354,17 @@ class _ResidentInvoiceDetailScreenState
     }
   }
 
+  bool get _isPayableStatus => const {
+    'unpaid',
+    'overdue',
+    'pending',
+  }.contains(_invoice.status.toLowerCase());
+
+  double get _remainingPayableAmount {
+    final remaining = _invoice.totalAmount - (_invoice.paidAmount ?? 0);
+    return remaining > 0 ? remaining : _invoice.totalAmount;
+  }
+
   Widget _buildActionWidget(
     BuildContext context,
     List<Map<String, dynamic>> items,
@@ -356,7 +372,7 @@ class _ResidentInvoiceDetailScreenState
     final colorScheme = Theme.of(context).colorScheme;
     final pendingColor = AppStatusColors.getPendingConfirmation(context);
 
-    if (_invoice.status == 'unpaid') {
+    if (_isPayableStatus) {
       return SizedBox(
         width: double.infinity,
         child: ElevatedButton.icon(
@@ -445,7 +461,7 @@ class _ResidentInvoiceDetailScreenState
     BuildContext context,
     List<Map<String, dynamic>> items,
   ) {
-    if (_invoice.status != 'unpaid' &&
+    if (!_isPayableStatus &&
         _invoice.status != 'pending_confirmation' &&
         _invoice.status != 'paid') {
       return const SizedBox.shrink();
@@ -525,7 +541,7 @@ class _ResidentInvoiceDetailScreenState
         referenceId: _invoice.id,
         title: 'Thanh toán hóa đơn',
         referenceCode: _invoice.effectivePaymentCode,
-        amount: _invoice.totalAmount,
+        amount: _remainingPayableAmount,
         feeBreakdown: feeBreakdown,
       );
 

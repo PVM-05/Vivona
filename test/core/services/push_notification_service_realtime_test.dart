@@ -59,7 +59,7 @@ void main() {
       expect(service.resolveRouteFromNotification({'type': 'new_invoice'}), '/resident/invoices');
       expect(service.resolveRouteFromNotification({'type': 'invoice_due_reminder'}), '/resident/invoices');
       expect(service.resolveRouteFromNotification({'type': 'issue_update'}), '/resident/issues');
-      expect(service.resolveRouteFromNotification({'type': 'announcement'}), '/resident/handbook');
+      expect(service.resolveRouteFromNotification({'type': 'announcement'}), '/resident');
       expect(service.resolveRouteFromNotification({'type': 'link_request'}), '/resident/link-request');
       expect(service.resolveRouteFromNotification({'type': 'unknown'}), '/resident/notifications');
     });

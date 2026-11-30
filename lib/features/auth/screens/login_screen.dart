@@ -53,6 +53,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _login() async {
+    if (_isLoading) return;
     final rawIdentifier = _emailController.text.trim();
     final password = _passwordController.text;
     if (rawIdentifier.isEmpty || password.trim().isEmpty) {

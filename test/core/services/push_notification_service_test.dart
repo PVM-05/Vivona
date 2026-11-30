@@ -80,7 +80,7 @@ void main() {
 
       expect(
         service.resolveRouteFromNotification({'type': 'announcement'}),
-        equals(AppRoutes.residentHandbook),
+        equals(AppRoutes.residentHome),
       );
 
       expect(

@@ -94,7 +94,10 @@ class ResidentAmenityBookingsTab extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(myAmenityBookingsProvider),
       child: myBookingsAsync.when(
-        data: (bookings) {
+        data: (allBookings) {
+          final bookings = allBookings
+              .where((b) => b.amenityId == amenity.id)
+              .toList();
           if (bookings.isEmpty) {
             return Center(
               child: Column(
@@ -107,7 +110,7 @@ class ResidentAmenityBookingsTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Chưa có lịch đặt tiện ích nào',
+                    'Chưa có lịch đặt nào cho ${amenity.name}',
                     style: context.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -129,7 +132,7 @@ class ResidentAmenityBookingsTab extends ConsumerWidget {
                 statusColor = AppStatusColors.pendingConfirmation;
                 statusLabel = 'Chờ thanh toán';
               } else if (b.isWaitlist) {
-                statusColor = Colors.purple;
+                statusColor = AppTheme.getSemanticSecondary(context);
                 statusLabel = 'Danh sách chờ';
               } else if (b.isCancelled) {
                 statusColor = Colors.grey;
@@ -536,7 +539,12 @@ class ResidentAmenityBookingsTab extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           child: AppSkeletonShimmer.cardList(count: 3),
         ),
-        error: (e, _) => Center(child: AppErrorCard(error: e)),
+        error: (e, _) => Center(
+          child: AppErrorCard(
+            error: e,
+            onRetry: () => ref.invalidate(myAmenityBookingsProvider),
+          ),
+        ),
       ),
     );
   }

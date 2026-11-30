@@ -39,8 +39,13 @@ class ResidentInvoiceSummaryCard extends ConsumerWidget {
       invoice.dueDate.day,
     );
     final diffDays = today.difference(dueDay).inDays;
-    final isOverdue = invoice.status == 'unpaid' && diffDays > 0;
-    final isDueToday = invoice.status == 'unpaid' && diffDays == 0;
+    final isPayable = const {
+      'unpaid',
+      'overdue',
+      'pending',
+    }.contains(invoice.status.toLowerCase());
+    final isOverdue = invoice.status == 'overdue' || (isPayable && diffDays > 0);
+    final isDueToday = isPayable && !isOverdue && diffDays == 0;
 
     late final Color statusColor;
     late final String statusText;
@@ -188,6 +193,18 @@ class ResidentInvoiceSummaryCard extends ConsumerWidget {
                   ),
                 ),
               ),
+              if ((invoice.paidAmount ?? 0) > 0 && invoice.status != 'paid') ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Đã thanh toán: ${formatCurrency.format(invoice.paidAmount!)} · Còn lại: ${formatCurrency.format((invoice.totalAmount - invoice.paidAmount!).clamp(0, invoice.totalAmount))}',
+                  textAlign: TextAlign.center,
+                  style: context.labelMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
               if (latePenalty != null && latePenalty.daysOverdue > 0) ...[
                 const SizedBox(height: 16),
                 _LatePenaltyWarningBox(

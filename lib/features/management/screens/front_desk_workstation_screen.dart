@@ -35,6 +35,7 @@ class _FrontDeskWorkstationScreenState
   late TabController _tabController;
   final _searchVisitorCtrl = TextEditingController();
   final _searchParcelCtrl = TextEditingController();
+  final Set<String> _processingPassCodes = {};
   String _visitorSearch = '';
   String _parcelSearch = '';
 
@@ -442,8 +443,18 @@ class _FrontDeskWorkstationScreenState
                               ),
                               if (pass.isCheckInAllowed)
                                 ElevatedButton(
-                                  onPressed: () =>
-                                      _processVisitorCode(pass.passCode),
+                                  onPressed: _processingPassCodes.contains(pass.passCode)
+                                      ? null
+                                      : () async {
+                                          setState(() => _processingPassCodes.add(pass.passCode));
+                                          try {
+                                            await _processVisitorCode(pass.passCode);
+                                          } finally {
+                                            if (mounted) {
+                                              setState(() => _processingPassCodes.remove(pass.passCode));
+                                            }
+                                          }
+                                        },
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppTheme.textSuccess,
                                     foregroundColor: cs.onPrimary,
@@ -463,16 +474,38 @@ class _FrontDeskWorkstationScreenState
                                 ),
                               if (pass.isCheckOutAllowed)
                                 OutlinedButton(
-                                  onPressed: () async {
-                                    final repo = ref.read(
-                                      frontDeskRepositoryProvider,
-                                    );
-                                    await repo.checkOutVisitor(
-                                      passCode: pass.passCode,
-                                    );
-                                    ref.invalidate(visitorPassesProvider);
-                                    ref.invalidate(frontDeskStatsProvider);
-                                  },
+                                  onPressed: _processingPassCodes.contains(pass.passCode)
+                                      ? null
+                                      : () async {
+                                          setState(() => _processingPassCodes.add(pass.passCode));
+                                          try {
+                                            final repo = ref.read(
+                                              frontDeskRepositoryProvider,
+                                            );
+                                            await repo.checkOutVisitor(
+                                              passCode: pass.passCode,
+                                            );
+                                            ref.invalidate(visitorPassesProvider);
+                                            ref.invalidate(frontDeskStatsProvider);
+                                            if (context.mounted) {
+                                              AppSnackBar.showSuccess(
+                                                context,
+                                                'Đã ghi nhận khách rời tòa (${pass.passCode})',
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (context.mounted) {
+                                              AppSnackBar.showError(
+                                                context,
+                                                'Không thể xác nhận khách rời tòa: $e',
+                                              );
+                                            }
+                                          } finally {
+                                            if (mounted) {
+                                              setState(() => _processingPassCodes.remove(pass.passCode));
+                                            }
+                                          }
+                                        },
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: warningColor,
                                     side: BorderSide(color: warningColor),
