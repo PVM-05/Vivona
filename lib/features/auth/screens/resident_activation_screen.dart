@@ -8,6 +8,7 @@ import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/pdpl_consent_dialog.dart';
 import '../../../data/providers/auth_provider.dart';
 import '../../../data/providers/resident_activation_provider.dart';
 
@@ -876,7 +877,19 @@ class _ResidentActivationScreenState
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => showPrivacyPolicyBottomSheet(context),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+              label: const Text('Xem Chính sách Bảo mật & Nội quy chung cư'),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           ElevatedButton(
             style: ElevatedButton.styleFrom(

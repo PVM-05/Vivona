@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivona/core/sync/offline_sync_manager.dart';
 import 'package:vivona/core/sync/offline_sync_queue_storage.dart';
+import 'package:vivona/core/sync/sync_action_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -94,6 +95,55 @@ void main() {
       expect(pending.first.retryCount, 1);
       expect(pending.first.lastError?.contains('SocketException'), isTrue);
       expect(manager.isOnline, isFalse, reason: 'Tự động phát hiện lỗi mạng và chuyển sang offline');
+    });
+
+    test('Không lặp lại vô hạn tác vụ failed sau 5 lần thất bại và cô lập theo userId', () async {
+      var activeUid = 'user-A';
+      final scopedManager = OfflineSyncManager(
+        storage: storage,
+        currentUserIdResolver: () => activeUid,
+      );
+      var runs = 0;
+      scopedManager.registerExecutor('bad_rpc', (action) async {
+        runs++;
+        throw Exception('42501 RLS forbidden');
+      });
+
+      await storage.enqueue(
+        SyncActionModel(
+          id: 'poison-1',
+          actionType: 'bad_rpc',
+          endpoint: 'bad_rpc',
+          payload: {},
+          createdAt: DateTime.now(),
+          retryCount: 4,
+          status: SyncStatus.pending,
+          idempotencyKey: 'poison-k1',
+          userId: 'user-A',
+        ),
+      );
+
+      final r1 = await scopedManager.processQueue();
+      expect(r1.processedCount, 1);
+      expect(r1.failedCount, 1);
+      expect(runs, 1);
+
+      // Lần chạy thứ 2 không được phát lại tác vụ đã chạm SyncStatus.failed
+      final r2 = await scopedManager.processQueue();
+      expect(r2.processedCount, 0);
+      expect(runs, 1);
+
+      // Đổi sang user-B không thấy dữ liệu hàng đợi của user-A
+      activeUid = 'user-B';
+      await scopedManager.enqueueAction(
+        actionType: 'test_action',
+        endpoint: 'e_b',
+        payload: {},
+        customIdempotencyKey: 'k-b',
+      );
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(await storage.getFailedActions(userId: 'user-B'), isEmpty);
+      scopedManager.dispose();
     });
   });
 }

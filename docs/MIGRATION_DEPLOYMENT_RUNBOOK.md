@@ -373,3 +373,16 @@ Xác nhận lại: Gọi `verify_activation_code` trên môi trường Productio
 2. **Edge Functions (`npx --yes supabase functions deploy create-vnpay-url vnpay-ipn sepay-webhook send-fcm-notification --remote --yes`)**:
    - Đã triển khai thành công cả 4 hàm lên project `vpgimjyyechhuofjghsb` (Production).
 
+---
+
+## 11. Nhật Ký Đồng Bộ Thương Mại & Đóng Gói Phát Hành (27–30/11/2026)
+
+1. **Database Migrations (`20261125010000` → `20261127040000`) — Hoàn tất 51/51 migrations trên Production:**
+   - Gỡ bỏ hoàn toàn các policy `USING (true)` legacy còn sót trên `apartments`, `meter_reading_submissions`, `building_equipments`, `equipment_maintenance_tasks`, `issue_ratings`.
+   - Hợp nhất các overload trùng lặp (`record_maintenance_fund_transaction`, `check_in_visitor_pass`, `calculate_utility_charge`, `submit_poll_vote`, v.v.) và `REVOKE EXECUTE FROM anon, PUBLIC` trên toàn bộ hàm `SECURITY DEFINER` nội bộ (giữ nguyên 4 RPC kích hoạt/tra cứu công khai).
+   - Vá các trigger, vòng đời đặt tiện ích (`book_amenity_slot`, `handle_amenity_booking_cancellation`, `reschedule_amenity_booking`), bộ phát hành hóa đơn hàng loạt (`generate_valid_bulk_invoices`), nhập chỉ số điện nước (`batch_import_meter_readings`), và thay thế hoàn toàn `is_staff_or_management()` trong RPC nghiệp vụ sang kiểm tra theo tòa nhà (`is_building_staff` / `can_access_apartment`).
+2. **Dọn dẹp Edge Function Production**:
+   - Đã gỡ bỏ hàm nháp cũ `smart-service`; hệ thống Production chỉ vận hành đúng **4 Edge Functions chính thức** (`create-vnpay-url`, `vnpay-ipn`, `sepay-webhook`, `send-fcm-notification`).
+3. **Đóng gói phát hành & An ninh Client**:
+   - Loại bỏ `.env` / `.env.example` khỏi asset bundle, chuẩn hóa build qua `--dart-define` / `--dart-define-from-file`, cấu hình điều kiện `google-services.json`, bật R8 minify/shrink Android release, bổ sung cách ly đa tài khoản + chống poison-pill cho `OfflineSyncManager` và khóa `PopScope` + nút từ chối cho `PdplConsentDialog`.
+

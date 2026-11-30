@@ -35,6 +35,16 @@ void main() {
       expect(await PdplConsentManager.hasConsented(), isFalse);
       expect(await PdplConsentManager.getConsentTimestamp(), isNull);
     });
+
+    test('Cách ly trạng thái và thời điểm chấp thuận giữa nhiều tài khoản trên cùng thiết bị', () async {
+      await PdplConsentManager.saveConsent(userId: 'user-A');
+
+      expect(await PdplConsentManager.hasConsented(userId: 'user-A'), isTrue);
+      expect(await PdplConsentManager.getConsentTimestamp(userId: 'user-A'), isNotNull);
+
+      expect(await PdplConsentManager.hasConsented(userId: 'user-B'), isFalse);
+      expect(await PdplConsentManager.getConsentTimestamp(userId: 'user-B'), isNull);
+    });
   });
 
   group('PdplConsentDialog Widget Tests', () {
@@ -75,6 +85,30 @@ void main() {
 
       final consented = await PdplConsentManager.hasConsented();
       expect(consented, isTrue);
+    });
+
+    testWidgets('Chế độ bắt buộc chặn nút Back (PopScope) và có nút Từ chối và Đăng xuất', (tester) async {
+      var declined = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PdplConsentDialog(
+              onDecline: () async {
+                declined = true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final popScope = tester.widget<PopScope>(find.byType(PopScope));
+      expect(popScope.canPop, isFalse);
+
+      expect(find.text('Từ chối và Đăng xuất'), findsOneWidget);
+      await tester.tap(find.text('Từ chối và Đăng xuất'));
+      await tester.pumpAndSettle();
+      expect(declined, isTrue);
     });
 
     testWidgets('Chế độ review hiển thị nút Đóng', (tester) async {

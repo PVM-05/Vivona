@@ -6,7 +6,7 @@
 
 ## Chương 1: Kiến Trúc Bộ Kiểm Thử Tự Động (Test Pyramid)
 
-Hệ thống sở hữu bộ kiểm thử tự động toàn diện với **368 tệp kiểm thử** và hơn **1.000+ trường hợp kiểm thử (test cases)** đạt tỷ lệ **100% Pass**:
+Hệ thống sở hữu bộ kiểm thử tự động toàn diện với **400+ tệp kiểm thử** và hơn **1.325+ trường hợp kiểm thử (test cases)** đạt tỷ lệ **100% Pass**:
 
 ```text
                / \
@@ -114,6 +114,6 @@ flowchart TD
 
 ### Tiêu Chuẩn Nghiệm Thu Đóng Gói Bản Phát Hành (Release Exit Criteria):
 1. **Linter & Static Analysis:** `dart analyze lib test` đạt chuẩn `0 errors, 0 warnings, 0 infos`.
-2. **Tỷ lệ vượt qua kiểm thử tự động:** `100%` trên toàn bộ 368 tệp kiểm thử (Zero Regression).
+2. **Tỷ lệ vượt qua kiểm thử tự động:** `100%` trên toàn bộ **400+ tệp kiểm thử** (Zero Regression).
 3. **Bảo vệ mã định danh tài chính:** 100% hóa đơn bắt buộc mang mã thanh toán cấp phát từ CSDL máy chủ (`payment_code`), không có ngoại lệ client-generated.
 4. **Không rò rỉ dữ liệu cá nhân:** Số căn cước công dân và mật khẩu được mã hóa băm một chiều; số điện thoại được che mờ (masking) theo chuẩn Luật Bảo vệ dữ liệu cá nhân 2026.

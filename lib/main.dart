@@ -1,13 +1,13 @@
-import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import 'core/env_loader_stub.dart'
+    if (dart.library.io) 'core/env_loader_io.dart';
 import 'core/services/push_notification_service.dart';
 import 'core/supabase_config.dart';
 import 'core/theme/app_theme.dart';
@@ -19,27 +19,29 @@ import 'data/providers/auth_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Nạp cấu hình môi trường an toàn: ưu tiên .env, tự động fallback sang .env.example
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (e) {
-    debugPrint("Không thể nạp .env, thử nạp dự phòng từ .env.example: $e");
-    try {
-      await dotenv.load(fileName: ".env.example");
-    } catch (_) {
-      debugPrint("Chưa có file cấu hình môi trường (.env hoặc .env.example)");
-    }
+  if (kReleaseMode) {
+    // Tắt debugPrint ở bản phát hành nhằm ngăn rò rỉ FCM token và nội dung thông báo qua logcat/console
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
+
+  // Ở môi trường dev non-release, hỗ trợ nạp file .env cục bộ (nếu có); bản release bắt buộc dùng --dart-define
+  if (!kReleaseMode && !kIsWeb) {
+    await loadLocalDevEnvIfPresent();
   }
   await SupabaseConfig.initialize();
 
-  if (!SupabaseConfig.isConfigured) {
+  if (!SupabaseConfig.isReady) {
     runApp(const ConfigurationMissingApp());
     return;
   }
 
-  // Khởi tạo Firebase (FCM) an toàn
+  // Khởi tạo Firebase (FCM) an toàn (tương thích Web lẫn Mobile)
   try {
-    if (kIsWeb || Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+    final isMobileOrMac =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+    if (kIsWeb || isMobileOrMac) {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     }
@@ -51,7 +53,7 @@ void main() async {
   timeago.setLocaleMessages('vi', timeago.ViMessages());
   runApp(
     ProviderScope(
-      observers: [ProviderLogger()],
+      observers: [if (kDebugMode) ProviderLogger()],
       child: const MyApp(),
     ),
   );
@@ -80,8 +82,8 @@ class ConfigurationMissingApp extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Ứng dụng cần thông tin kết nối Supabase để hoạt động.\n'
-                    'Vui lòng sao chép file .env.example thành .env và điền thông tin dự án (SUPABASE_URL, SUPABASE_ANON_KEY), hoặc truyền qua cờ biên dịch --dart-define.',
+                    'Ứng dụng cần thông tin kết nối Supabase hợp lệ để hoạt động.\n'
+                    'Vui lòng truyền cấu hình dự án (SUPABASE_URL, SUPABASE_ANON_KEY) qua cờ --dart-define-from-file=.env hoặc --dart-define.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey, fontSize: 14, height: 1.5),
                   ),
@@ -107,7 +109,7 @@ class MyApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'Quản lý Chung cư',
+      title: 'Vivona — Quản lý Chung cư',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ref.watch(themeModeProvider),

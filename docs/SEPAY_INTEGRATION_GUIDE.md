@@ -54,7 +54,7 @@ sequenceDiagram
 ### Bước 2: Triển Khai Supabase Edge Function Đón Webhook
 
 Hệ thống Vivona đã chuẩn bị sẵn mã nguồn Edge Function tại:  
-[`supabase/functions/sepay-webhook/index.ts`](file:///c:/Users/ADMIN/StudioProjects/Vivona/supabase/functions/sepay-webhook/index.ts)
+[`supabase/functions/sepay-webhook/index.ts`](../supabase/functions/sepay-webhook/index.ts)
 
 Mở terminal tại thư mục gốc dự án và chạy lệnh sau để deploy lên Supabase:
 
@@ -86,19 +86,18 @@ npx supabase functions deploy sepay-webhook --no-verify-jwt
 
 ---
 
-### Bước 4: Lưu Cấu Hình Tòa Nhà Vào Cơ Sở Dữ Liệu
+### Bước 4: Lưu Cấu Hình Tòa Nhà Vào Cơ Sở Dữ liệu
 
-Mở **Supabase Dashboard** $\rightarrow$ Chọn **SQL Editor** $\rightarrow$ Chạy lệnh sau để cấu hình tài khoản nhận tiền và SePay API Key cho tòa nhà của bạn:
+Mở **Supabase Dashboard** -> Chọn **SQL Editor** -> Chạy lệnh sau để cấu hình thông tin tài khoản nhận tiền (công khai theo tòa nhà) và khóa bí mật `sepay_api_key` (tách riêng trong `building_payment_secrets` được bảo vệ RLS chỉ cho Admin/`service_role`):
 
 ```sql
--- Thay thế thông tin thực tế của Ban Quản Lý tòa nhà:
+-- 1. Cấu hình thông tin ngân hàng thụ hưởng theo tòa nhà:
 INSERT INTO public.building_payment_configs (
     building_id,
     bank_name,
     bank_account_number,
     bank_account_name,
     bank_bin,
-    sepay_api_key,
     is_active
 ) VALUES (
     'b0000000-0000-0000-0000-000000000001',   -- ID của tòa nhà (lấy trong bảng buildings)
@@ -106,7 +105,6 @@ INSERT INTO public.building_payment_configs (
     '0988776655',                              -- Số tài khoản ngân hàng BQL
     'BAN QUAN LY TOA NHA VIVONA',              -- Tên chủ tài khoản (in hoa không dấu)
     '970422',                                  -- Mã BIN ngân hàng (MBBank: 970422, Vietcombank: 970436, ACB: 970416...)
-    'sepay_sec_YOUR_API_KEY_HERE',             -- API Key lấy từ Bước 3
     true
 )
 ON CONFLICT (building_id) DO UPDATE SET
@@ -114,8 +112,19 @@ ON CONFLICT (building_id) DO UPDATE SET
     bank_account_number = EXCLUDED.bank_account_number,
     bank_account_name = EXCLUDED.bank_account_name,
     bank_bin = EXCLUDED.bank_bin,
-    sepay_api_key = EXCLUDED.sepay_api_key,
     is_active = true,
+    updated_at = now();
+
+-- 2. Lưu SePay API Key vào bảng bí mật tách biệt (chống rò rỉ qua API cư dân):
+INSERT INTO public.building_payment_secrets (
+    building_id,
+    sepay_api_key
+) VALUES (
+    'b0000000-0000-0000-0000-000000000001',   -- Khớp với building_id ở trên
+    'sepay_sec_YOUR_API_KEY_HERE'              -- API Key lấy từ Bước 3
+)
+ON CONFLICT (building_id) DO UPDATE SET
+    sepay_api_key = EXCLUDED.sepay_api_key,
     updated_at = now();
 ```
 

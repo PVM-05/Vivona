@@ -88,16 +88,14 @@ Vivona cung cấp 6 nhóm quyền truy cập độc lập nhằm đảm bảo ki
 Quy trình chuẩn hóa rút ngắn thời gian bàn giao hệ thống xuống chỉ còn 7 ngày làm việc:
 
 ```mermaid
-timeline
-    title Lộ Trình Triển Khai Go-Live 7 Ngày
-    Ngày T-7 : Khảo sát hạ tầng & Thu thập danh bạ cư dân
-    Ngày T-6 : Chuẩn hóa file CSV & Chạy script Import dữ liệu
-    Ngày T-5 : Cấu hình VietQR Napas 247 & Kiểm toán chính sách RLS
-    Ngày T-4 : Đào tạo nghiệp vụ cho Kế toán, Kỹ thuật và Lễ tân
-    Ngày T-3 : Gửi SMS/Email mã kích hoạt app cho 100% Cư dân
-    Ngày T-2 : Chạy thử nghiệm đối soát 5 giao dịch thực tế
-    Ngày T-1 : Chốt chỉ số điện nước & Khóa sổ công nợ đầu kỳ
-    Ngày T-0 : Chính thức GO-LIVE toàn bộ tòa nhà
+flowchart LR
+    D7["Ngày T-7: Khảo sát & Thu thập dữ liệu"] --> D6["Ngày T-6: Chuẩn hóa CSV & Import"]
+    D6 --> D5["Ngày T-5: Cấu hình VietQR & Audit RLS"]
+    D5 --> D4["Ngày T-4: Đào tạo Kế toán, Kỹ thuật, Lễ tân"]
+    D4 --> D3["Ngày T-3: Cấp mã kích hoạt Cư dân"]
+    D3 --> D2["Ngày T-2: Thử nghiệm 5 giao dịch thật"]
+    D2 --> D1["Ngày T-1: Chốt chỉ số & Khóa sổ đầu kỳ"]
+    D1 --> D0["Ngày T-0: Chính thức GO-LIVE toàn tòa nhà"]
 ```
 
 ### Chi Tiết Từng Ngày:

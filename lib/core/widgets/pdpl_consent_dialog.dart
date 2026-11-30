@@ -18,7 +18,7 @@ class PdplConsentManager {
 
   static String? _tryCurrentUserId() {
     try {
-      return SupabaseConfig.isConfigured
+      return SupabaseConfig.isReady
           ? Supabase.instance.client.auth.currentUser?.id
           : null;
     } catch (_) {
@@ -42,11 +42,12 @@ class PdplConsentManager {
     final nowIso = DateTime.now().toIso8601String();
     final effectiveUid = userId ?? _tryCurrentUserId();
 
-    await prefs.setBool(kConsentKey, true);
-    await prefs.setString(kConsentTimestampKey, nowIso);
-    if (effectiveUid != null) {
+    if (effectiveUid != null && effectiveUid.isNotEmpty) {
       await prefs.setBool(_scopedKey(kConsentKey, effectiveUid), true);
       await prefs.setString(_scopedKey(kConsentTimestampKey, effectiveUid), nowIso);
+    } else {
+      await prefs.setBool(kConsentKey, true);
+      await prefs.setString(kConsentTimestampKey, nowIso);
     }
 
     await _syncConsentToServer(accepted: true, deviceInfo: deviceInfo);
@@ -57,11 +58,12 @@ class PdplConsentManager {
     final prefs = await SharedPreferences.getInstance();
     final effectiveUid = userId ?? _tryCurrentUserId();
 
-    await prefs.setBool(kConsentKey, false);
-    await prefs.remove(kConsentTimestampKey);
-    if (effectiveUid != null) {
+    if (effectiveUid != null && effectiveUid.isNotEmpty) {
       await prefs.setBool(_scopedKey(kConsentKey, effectiveUid), false);
       await prefs.remove(_scopedKey(kConsentTimestampKey, effectiveUid));
+    } else {
+      await prefs.setBool(kConsentKey, false);
+      await prefs.remove(kConsentTimestampKey);
     }
 
     await _syncConsentToServer(accepted: false, deviceInfo: deviceInfo);
@@ -72,7 +74,7 @@ class PdplConsentManager {
     String? deviceInfo,
   }) async {
     try {
-      if (!SupabaseConfig.isConfigured) return;
+      if (!SupabaseConfig.isReady) return;
       final client = Supabase.instance.client;
       if (client.auth.currentUser == null) return;
       await client.rpc(
@@ -88,13 +90,12 @@ class PdplConsentManager {
     }
   }
 
-  /// Lấy thời điểm chấp thuận gần nhất
+  /// Lấy thời điểm chấp thuận gần nhất (cách ly theo từng userId, không fallback khóa chung)
   static Future<String?> getConsentTimestamp({String? userId}) async {
     final prefs = await SharedPreferences.getInstance();
     final effectiveUid = userId ?? _tryCurrentUserId();
-    if (effectiveUid != null) {
-      final scoped = prefs.getString(_scopedKey(kConsentTimestampKey, effectiveUid));
-      if (scoped != null) return scoped;
+    if (effectiveUid != null && effectiveUid.isNotEmpty) {
+      return prefs.getString(_scopedKey(kConsentTimestampKey, effectiveUid));
     }
     return prefs.getString(kConsentTimestampKey);
   }
@@ -130,8 +131,13 @@ class PdplConsentManager {
 /// Hộp thoại Chấp thuận Xử lý Dữ liệu Cá nhân (PDPL Consent Dialog)
 class PdplConsentDialog extends StatefulWidget {
   final bool isReviewMode;
+  final Future<void> Function()? onDecline;
 
-  const PdplConsentDialog({super.key, this.isReviewMode = false});
+  const PdplConsentDialog({
+    super.key,
+    this.isReviewMode = false,
+    this.onDecline,
+  });
 
   @override
   State<PdplConsentDialog> createState() => _PdplConsentDialogState();
@@ -160,13 +166,34 @@ class _PdplConsentDialogState extends State<PdplConsentDialog> {
     }
   }
 
+  Future<void> _handleDecline() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+    try {
+      if (widget.onDecline != null) {
+        await widget.onDecline!();
+      } else if (SupabaseConfig.isReady) {
+        try {
+          await Supabase.instance.client.auth.signOut();
+        } catch (_) {}
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        Navigator.of(context).pop(false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.rXl),
+    return PopScope(
+      canPop: widget.isReviewMode,
+      child: Dialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.rXl),
       insetPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.lg,
@@ -368,50 +395,60 @@ class _PdplConsentDialogState extends State<PdplConsentDialog> {
               ],
 
               // Actions
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (widget.isReviewMode) ...[
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Đóng'),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48),
                       ),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Đóng'),
                     ),
                   ] else ...[
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: (_agreed && !_isSaving)
-                            ? _handleConfirm
-                            : null,
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: colorScheme.primary,
-                          foregroundColor: colorScheme.onPrimary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: AppRadius.rMd,
-                          ),
+                    ElevatedButton(
+                      onPressed: (_agreed && !_isSaving)
+                          ? _handleConfirm
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        backgroundColor: colorScheme.primary,
+                        foregroundColor: colorScheme.onPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.rMd,
                         ),
-                        child: _isSaving
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: colorScheme.onPrimary,
-                                ),
-                              )
-                            : Text(
-                                'Xác nhận và Đồng ý',
-                                style: textTheme.labelLarge?.copyWith(
-                                  color: colorScheme.onPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
                       ),
+                      child: _isSaving
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colorScheme.onPrimary,
+                              ),
+                            )
+                          : Text(
+                              'Xác nhận và Đồng ý',
+                              style: textTheme.labelLarge?.copyWith(
+                                color: colorScheme.onPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _isSaving ? null : _handleDecline,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48),
+                        foregroundColor: colorScheme.error,
+                        side: BorderSide(color: colorScheme.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.rMd,
+                        ),
+                      ),
+                      child: const Text('Từ chối và Đăng xuất'),
                     ),
                   ],
                 ],
@@ -420,6 +457,7 @@ class _PdplConsentDialogState extends State<PdplConsentDialog> {
           ),
         ),
       ),
+    ),
     );
   }
 

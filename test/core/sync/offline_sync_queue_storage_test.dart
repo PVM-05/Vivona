@@ -130,5 +130,59 @@ void main() {
       final all = await storage.getAllActions();
       expect(all.isEmpty, isTrue);
     });
+
+    test('getPendingActions loại bỏ tác vụ failed (chống poison-pill) và cách ly theo userId', () async {
+      final pendingUserA = SyncActionModel(
+        id: 'a-pending',
+        actionType: 't1',
+        endpoint: 'e1',
+        payload: {},
+        createdAt: DateTime(2026, 11, 4, 10, 0, 0),
+        idempotencyKey: 'k-a-pending',
+        userId: 'user-A',
+      );
+      final failedUserA = SyncActionModel(
+        id: 'a-failed',
+        actionType: 't1',
+        endpoint: 'e1',
+        payload: {},
+        createdAt: DateTime(2026, 11, 4, 9, 0, 0),
+        status: SyncStatus.failed,
+        retryCount: 5,
+        idempotencyKey: 'k-a-failed',
+        userId: 'user-A',
+      );
+      final stuckSyncingUserB = SyncActionModel(
+        id: 'b-syncing',
+        actionType: 't1',
+        endpoint: 'e1',
+        payload: {},
+        createdAt: DateTime(2026, 11, 4, 11, 0, 0),
+        status: SyncStatus.syncing,
+        idempotencyKey: 'k-b-syncing',
+        userId: 'user-B',
+      );
+
+      await storage.enqueue(pendingUserA);
+      await storage.enqueue(failedUserA);
+      await storage.enqueue(stuckSyncingUserB);
+
+      expect(
+        (await storage.getPendingActions(userId: 'user-A')).map((e) => e.id).toList(),
+        ['a-pending'],
+      );
+      expect(
+        (await storage.getFailedActions(userId: 'user-A')).map((e) => e.id).toList(),
+        ['a-failed'],
+      );
+      expect(await storage.getPendingActions(userId: 'user-B'), isEmpty);
+
+      final recovered = await storage.recoverStuckSyncingActions();
+      expect(recovered, 1);
+      expect(
+        (await storage.getPendingActions(userId: 'user-B')).map((e) => e.id).toList(),
+        ['b-syncing'],
+      );
+    });
   });
 }

@@ -70,6 +70,13 @@
 	<string>Vivona cần quyền truy cập máy ảnh để chụp ảnh hóa đơn, công tơ điện nước và hiện trường sự cố.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Vivona cần quyền truy cập thư viện ảnh để đính kèm hình ảnh phản ánh và chỉ số điện nước.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Vivona cần quyền lưu mã QR và chứng từ biên lai vào thư viện ảnh khi bạn yêu cầu tải xuống.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

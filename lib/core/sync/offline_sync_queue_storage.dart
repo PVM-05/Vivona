@@ -34,15 +34,50 @@ class OfflineSyncQueueStorage {
     return [];
   }
 
-  /// Lấy danh sách các tác vụ đang chờ đồng bộ (pending hoặc failed) theo thứ tự FIFO
-  Future<List<SyncActionModel>> getPendingActions() async {
+  /// Lấy danh sách các tác vụ đang chờ đồng bộ (chỉ pending, tách biệt theo userId khi có phiên đăng nhập) theo thứ tự FIFO
+  Future<List<SyncActionModel>> getPendingActions({String? userId}) async {
     final all = await getAllActions();
-    final pending = all
-        .where((a) => a.status == SyncStatus.pending || a.status == SyncStatus.failed)
-        .toList();
+    final pending = all.where((a) {
+      if (a.status != SyncStatus.pending) return false;
+      if (userId != null && userId.isNotEmpty) {
+        return a.userId == userId;
+      }
+      return true;
+    }).toList();
     // Sắp xếp tăng dần theo thời gian tạo (FIFO)
     pending.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return pending;
+  }
+
+  /// Lấy danh sách các tác vụ đã chạm ngưỡng lỗi tối đa (failed)
+  Future<List<SyncActionModel>> getFailedActions({String? userId}) async {
+    final all = await getAllActions();
+    final failed = all.where((a) {
+      if (a.status != SyncStatus.failed) return false;
+      if (userId != null && userId.isNotEmpty) {
+        return a.userId == userId;
+      }
+      return true;
+    }).toList();
+    failed.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return failed;
+  }
+
+  /// Khôi phục các tác vụ bị treo ở trạng thái syncing sau khi app khởi động lại đột ngột
+  Future<int> recoverStuckSyncingActions() async {
+    final all = await getAllActions();
+    var recoveredCount = 0;
+    final updated = all.map((action) {
+      if (action.status == SyncStatus.syncing) {
+        recoveredCount++;
+        return action.copyWith(status: SyncStatus.pending);
+      }
+      return action;
+    }).toList();
+    if (recoveredCount > 0) {
+      await _saveActions(updated);
+    }
+    return recoveredCount;
   }
 
   /// Thêm một tác vụ mới vào hàng đợi (kiểm tra chống lặp theo idempotencyKey)
@@ -85,8 +120,8 @@ class OfflineSyncQueueStorage {
   }
 
   /// Đếm số lượng tác vụ đang chờ đồng bộ
-  Future<int> countPending() async {
-    final pending = await getPendingActions();
+  Future<int> countPending({String? userId}) async {
+    final pending = await getPendingActions(userId: userId);
     return pending.length;
   }
 

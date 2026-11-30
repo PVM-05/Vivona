@@ -6,15 +6,35 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-analyze:
-    name: Flutter Analyze & Automated Test
+    name: Flutter Analyze, Build & Automated Test
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Deno for Edge Functions
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Typecheck Supabase Edge Functions
+        run: >
+          deno check --no-lock
+          supabase/functions/sepay-webhook/index.ts
+          supabase/functions/vnpay-ipn/index.ts
+          supabase/functions/create-vnpay-url/index.ts
+          supabase/functions/send-fcm-notification/index.ts
 
       - name: Setup Java Development Kit
         uses: actions/setup-java@v4
@@ -37,3 +57,9 @@ jobs:
 
       - name: Run Full Test Suite
         run: flutter test --reporter expanded
+
+      - name: Verify Production Web Workstation Build
+        run: >
+          flutter build web --release
+          --dart-define=SUPABASE_URL=https://ci-smoke.supabase.co
+          --dart-define=SUPABASE_ANON_KEY=sb_publishable_ci_smoke_verification_key

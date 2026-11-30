@@ -2,7 +2,7 @@
 
 ## 1. Mục Đích & Nguyên Tắc Bảo Mật
 
-Trong hệ thống SaaS Quản lý Tòa nhà Thương Mại (PKA-Home), việc định kỳ xoay khóa (Key Rotation) hoặc xử lý khẩn cấp khi nghi ngờ rò rỉ khóa là bắt buộc theo tiêu chuẩn an toàn thông tin và Luật Bảo vệ Dữ liệu Cá nhân (Luật 91/2025/QH15).
+Trong hệ thống SaaS Quản lý Tòa nhà Thương Mại (Vivona), việc định kỳ xoay khóa (Key Rotation) hoặc xử lý khẩn cấp khi nghi ngờ rò rỉ khóa là bắt buộc theo tiêu chuẩn an toàn thông tin và Luật Bảo vệ Dữ liệu Cá nhân (Luật 91/2025/QH15).
 
 ### Các loại khóa trong hệ thống:
 1. **Anon Key / Publishable Key:** Được nhúng vào ứng dụng client (Flutter Mobile/Web), chỉ có quyền truy cập dữ liệu được cho phép bởi các chính sách RLS (Row Level Security).

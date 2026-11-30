@@ -24,6 +24,7 @@ final fcmTokenSyncProvider = Provider<void>((ref) {
   } else {
     pushService.setCurrentUserRole(null);
     pushService.stopRealtimeNotificationListener();
+    pushService.dispose();
   }
 });
 
@@ -67,10 +68,12 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
         _ref?.read(accountLockedNoticeProvider.notifier).state = false;
         _fetchUserInfo(session.user.id);
       } else if (event == AuthChangeEvent.signedOut || (event == AuthChangeEvent.tokenRefreshed && session == null)) {
-        final wasLoggedIn = state.valueOrNull != null;
+        final prevUid = state.valueOrNull?.id;
+        final wasLoggedIn = prevUid != null;
         state = const AsyncValue.data(null);
         if (wasLoggedIn && !_isManualLogout) {
           _ref?.read(sessionExpiredNoticeProvider.notifier).state = true;
+          unawaited(_cleanupSessionSideEffects(prevUid));
         }
         _isManualLogout = false;
       }
@@ -91,6 +94,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
         _ref?.read(sessionExpiredNoticeProvider.notifier).state = false;
         _isManualLogout = true;
         try {
+          await _cleanupSessionSideEffects(userId);
           await _repository.logout();
         } finally {
           state = const AsyncValue.data(null);
@@ -112,6 +116,21 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     }
   }
 
+  Future<void> _cleanupSessionSideEffects(String? outgoingUserId) async {
+    if (_ref == null) return;
+    if (outgoingUserId != null && outgoingUserId.isNotEmpty) {
+      try {
+        await _ref.read(pushNotificationServiceProvider).unregisterDeviceToken(outgoingUserId);
+      } catch (_) {}
+    }
+    try {
+      await _ref.read(offlineSyncQueueStorageProvider).clearAll();
+    } catch (_) {}
+    try {
+      await _ref.read(offlineSyncManagerProvider).resetForSignOut();
+    } catch (_) {}
+  }
+
   Future<void> login(String email, String password) async {
     _ref?.read(sessionExpiredNoticeProvider.notifier).state = false;
     _ref?.read(accountLockedNoticeProvider.notifier).state = false;
@@ -130,16 +149,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     _ref?.read(sessionExpiredNoticeProvider.notifier).state = false;
     _ref?.read(mfaChallengeRequiredProvider.notifier).state = false;
     try {
-      // 1. Hủy đăng ký FCM token thiết bị cho tài khoản đang thoát (chống lộ push trên thiết bị dùng chung)
-      if (outgoingUserId != null && _ref != null) {
-        await _ref.read(pushNotificationServiceProvider).unregisterDeviceToken(outgoingUserId);
-      }
-      // 2. Xóa sạch hàng đợi Offline Sync để ngăn phát lại thao tác của tài khoản cũ dưới phiên mới
-      if (_ref != null) {
-        try {
-          await _ref.read(offlineSyncQueueStorageProvider).clearAll();
-        } catch (_) {}
-      }
+      await _cleanupSessionSideEffects(outgoingUserId);
       await _repository.logout();
     } catch (_) {
       _isManualLogout = false;

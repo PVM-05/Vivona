@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../supabase_config.dart';
 import 'offline_sync_queue_storage.dart';
 import 'sync_action_model.dart';
 
@@ -53,18 +54,37 @@ typedef ActionExecutor = Future<void> Function(SyncActionModel action);
 
 class OfflineSyncManager {
   final OfflineSyncQueueStorage _storage;
-  final SupabaseClient? _client;
+  final SupabaseClient? client;
+  final String? Function()? currentUserIdResolver;
   final Map<String, ActionExecutor> _customExecutors = {};
 
   bool _isOnline = true;
   bool _isSyncing = false;
+  bool _hasRecoveredStuck = false;
   final _stateController = StreamController<SyncState>.broadcast();
   SyncState _currentState = const SyncState();
 
   OfflineSyncManager({
     OfflineSyncQueueStorage? storage,
-    this._client,
-  })  : _storage = storage ?? OfflineSyncQueueStorage();
+    this.client,
+    this.currentUserIdResolver,
+  }) : _storage = storage ?? OfflineSyncQueueStorage();
+
+  String? _resolveCurrentUserId() {
+    if (currentUserIdResolver != null) {
+      return currentUserIdResolver!();
+    }
+    try {
+      if (client != null) {
+        return client!.auth.currentUser?.id;
+      }
+      return SupabaseConfig.isReady
+          ? Supabase.instance.client.auth.currentUser?.id
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   bool get isOnline => _isOnline;
   bool get isSyncing => _isSyncing;
@@ -106,6 +126,7 @@ class OfflineSyncManager {
       createdAt: DateTime.now(),
       idempotencyKey: idempotencyKey,
       status: SyncStatus.pending,
+      userId: _resolveCurrentUserId(),
     );
 
     await _storage.enqueue(action);
@@ -145,12 +166,21 @@ class OfflineSyncManager {
     int processedCount = 0;
 
     try {
-      final pendingActions = await _storage.getPendingActions();
+      if (!_hasRecoveredStuck) {
+        _hasRecoveredStuck = true;
+        await _storage.recoverStuckSyncingActions();
+      }
+      final activeUserId = _resolveCurrentUserId();
+      final pendingActions = await _storage.getPendingActions(userId: activeUserId);
       processedCount = pendingActions.length;
 
       for (final action in pendingActions) {
         if (!_isOnline) {
           debugPrint('[OfflineSyncManager] Mất kết nối trong lúc đồng bộ, tạm dừng');
+          break;
+        }
+        if (_resolveCurrentUserId() != activeUserId) {
+          debugPrint('[OfflineSyncManager] Phát hiện thay đổi phiên đăng nhập, dừng đồng bộ');
           break;
         }
 
@@ -212,24 +242,24 @@ class OfflineSyncManager {
     }
 
     // 2. Mặc định gọi Supabase RPC hoặc Table Insert
-    final client = _client ?? Supabase.instance.client;
+    final activeClient = client ?? Supabase.instance.client;
 
     if (action.endpoint.startsWith('rpc/')) {
       final rpcName = action.endpoint.replaceFirst('rpc/', '');
-      await client.rpc(rpcName, params: action.payload);
+      await activeClient.rpc(rpcName, params: action.payload);
     } else {
       // Table insert hoặc RPC thông thường
       if (action.actionType == 'create_issue') {
-        await client.from('issue_reports').insert(action.payload);
+        await activeClient.from('issue_reports').insert(action.payload);
       } else if (action.actionType == 'execute_dunning') {
-        await client.rpc('execute_dunning_action', params: action.payload);
+        await activeClient.rpc('execute_dunning_action', params: action.payload);
       } else if (action.actionType == 'log_meter_reading') {
-        await client.rpc('record_meter_reading', params: action.payload);
+        await activeClient.rpc('record_meter_reading', params: action.payload);
       } else if (action.actionType == 'submit_vote') {
-        await client.rpc('submit_poll_vote', params: action.payload);
+        await activeClient.rpc('submit_poll_vote', params: action.payload);
       } else {
         // Fallback gọi theo tên endpoint
-        await client.rpc(action.endpoint, params: action.payload);
+        await activeClient.rpc(action.endpoint, params: action.payload);
       }
     }
   }
@@ -244,8 +274,19 @@ class OfflineSyncManager {
         str.contains('offline');
   }
 
+  Future<void> resetForSignOut() async {
+    _hasRecoveredStuck = false;
+    _currentState = _currentState.copyWith(
+      isOnline: _isOnline,
+      isSyncing: false,
+      pendingCount: 0,
+      lastErrorMessage: null,
+    );
+    _notifyState();
+  }
+
   Future<void> _updatePendingCount() async {
-    final count = await _storage.countPending();
+    final count = await _storage.countPending(userId: _resolveCurrentUserId());
     _currentState = _currentState.copyWith(
       isOnline: _isOnline,
       isSyncing: _isSyncing,

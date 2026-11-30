@@ -163,7 +163,7 @@ flutter_launcher_icons:
 
   image_path: "assets/icons/app_icon.png"
 
-  adaptive_icon_background: "#1E88E5"
+  adaptive_icon_background: "#2563EB"
 
   adaptive_icon_foreground: "assets/icons/app_icon_foreground.png"
 
@@ -172,8 +172,8 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: "assets/icons/app_icon.png"
-    background_color: "#1E88E5"
-    theme_color: "#1E88E5"
+    background_color: "#2563EB"
+    theme_color: "#2563EB"
 
 
 
@@ -198,8 +198,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - .env
-    - .env.example
     - assets/google_fonts/
 
 

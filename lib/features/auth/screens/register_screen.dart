@@ -6,6 +6,7 @@ import '../../../core/utils/error_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/app_unsaved_changes_guard.dart';
+import '../../../core/widgets/pdpl_consent_dialog.dart';
 import '../../../data/providers/auth_provider.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -232,7 +233,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => showPrivacyPolicyBottomSheet(context),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                              ),
+                              icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                              label: const Text('Xem Chính sách Bảo mật & Điều khoản PDPL'),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
 
                           ElevatedButton(
                             onPressed: _isLoading ? null : _register,

@@ -28,12 +28,12 @@
 | Thành phần | Công nghệ / Thư viện | Vai trò & Mục đích trong Sản Xuất |
 | :--- | :--- | :--- |
 | **Frontend Framework** | [Flutter](https://flutter.dev) (SDK ^3.12.0+, tương thích Flutter 3.44+) | Ứng dụng đa nền tảng (Android, iOS, Web Responsive Workstation, Desktop) |
-| **Quản lý Trạng thái** | [Flutter Riverpod](https://riverpod.dev) (^2.6.1) | Clean Architecture + Feature-First (`AsyncNotifier`, `StreamProvider`, Reactive State) |
+| **Quản lý Trạng thái** | [Flutter Riverpod](https://riverpod.dev) (^2.5.1) | Clean Architecture + Feature-First (`AsyncNotifier`, `StreamProvider`, Reactive State) |
 | **Backend & CSDL** | [Supabase Enterprise](https://supabase.com) (PostgreSQL 15+) | CSDL quan hệ, Auth JWT, RLS Multi-tenant, Realtime CDC WebSocket, Storage |
 | **Điều hướng & Phân luồng** | [GoRouter](https://pub.dev/packages/go_router) (^14.8.1) | Declarative Routing, quản lý URL Web Workstation, Deep-linking và Role-based Guard |
 | **Cổng Thanh Toán & Webhook** | [SePay Gateway](https://sepay.vn) & VietQR Napas 247 | Tự động hóa gạch nợ biến động số dư ngân hàng 24/7, loại bỏ 100% demo |
 | **Bảo mật Dữ liệu PDPL** | `shared_preferences` & Storage Vault | Quản lý con dấu thời gian chấp thuận dữ liệu theo Luật 91/2025/QH15 & NĐ 356/2025/NĐ-CP |
-| **Bộ máy Xuất PDF Vector** | `pdf` (^3.12.0) & `printing` (^5.14.3) | Kết xuất PDF Vector A4 biên bản bàn giao, hóa đơn dịch vụ và biên lai thu tiền |
+| **Bộ máy Xuất PDF Vector** | `pdf` (^3.10.8) & `printing` (^5.13.2) | Kết xuất PDF Vector A4 biên bản bàn giao, hóa đơn dịch vụ và biên lai thu tiền |
 | **Xử lý Dữ liệu Lớn** | `excel` (^4.0.6) | Đọc/ghi bảng tính Excel trong Batch Import Center và Báo cáo tài chính kế toán |
 | **Chữ Ký Số Cảm Ứng** | Flutter `CustomPainter` & Canvas Vector | Ký điện tử trực tiếp trên màn hình di động/máy tính bảng tại hiện trường |
 | **Biểu Đồ & Phân Tích** | [FL Chart](https://pub.dev/packages/fl_chart) (^1.2.0) | Trực quan hóa dòng tiền, cơ cấu doanh thu, tỷ lệ thu hồi nợ và KPI vận hành |
@@ -49,7 +49,7 @@ graph TD
     Repo["Repository Layer (Fail-Closed Engine)"]
 
     SubAuth["Supabase Auth (JWT, Role Claims & OTP Verification)"]
-    SubDB["PostgreSQL 15+ (40 Migrations, ACID RPCs, RLS Tenant Isolation)"]
+    SubDB["PostgreSQL 15+ (51 Migrations, ACID RPCs, RLS Tenant Isolation)"]
     SubRT["Supabase Realtime (CDC WebSocket Engine)"]
     SubStorage["Supabase Storage (handover-docs, vehicle-docs, issue-images)"]
     SePay["SePay Gateway (VietQR Napas 247 & Webhook 2 Lớp)"]
@@ -133,7 +133,7 @@ Hệ thống tuân thủ nghiêm ngặt nguyên tắc đặc quyền tối thi�
 - **Quản Lý Quỹ Bảo Trì 2% (`maintenance_fund_ledger`)**: Tách bạch sổ cái thu chi quỹ bảo trì tòa nhà theo đúng quy định của Luật Nhà ở 2023.
 
 ### 4.3. Bảo Mật Dữ Liệu Cá Nhân PDPL (Luật 91/2025/QH15 & NĐ 356/2025/NĐ-CP)
-- **Hộp thoại Chấp thuận Bắt buộc (PDPL Consent Modal)**: Khi người dùng mở ứng dụng lần đầu, modal [PdplConsentDialog](file:///c:/Users/ADMIN/StudioProjects/Vivona/lib/core/widgets/pdpl_consent_dialog.dart) yêu cầu đọc và chấp thuận điều khoản thu thập thông tin (CCCD, SĐT, biển số xe, công tơ, giao dịch) trước khi sử dụng hệ thống.
+- **Hộp thoại Chấp thuận Bắt buộc (PDPL Consent Modal)**: Khi người dùng mở ứng dụng lần đầu, modal [PdplConsentDialog](lib/core/widgets/pdpl_consent_dialog.dart) yêu cầu đọc và chấp thuận điều khoản thu thập thông tin (CCCD, SĐT, biển số xe, công tơ, giao dịch) trước khi sử dụng hệ thống.
 - **Minh Bạch Quyền Chủ Thể Dữ Liệu**: Màn hình Hồ sơ cư dân tích hợp mục xem lại thỏa thuận bất kỳ lúc nào, hiển thị chi tiết căn cứ pháp lý và con dấu thời gian đã đồng ý.
 - **Trích Xuất Dữ Liệu Cá Nhân (Data Portability)**: Cho phép cư dân tải về bản sao kê thông tin cá nhân, danh sách căn hộ, phương tiện và lịch sử thanh toán định dạng JSON có mã băm bảo mật.
 - **Quyền Đóng Băng / Yêu Cầu Xóa Dữ Liệu**: Cư dân có thể gửi yêu cầu đóng băng thông tin khi kết thúc hợp đồng thuê hoặc chuyển đi nơi khác.
@@ -192,7 +192,7 @@ Hệ thống tuân thủ nghiêm ngặt nguyên tắc đặc quyền tối thi�
 
 1. **Clone mã nguồn dự án**:
    ```bash
-   git clone https://github.com/PVM-05/PKA-Home.git
+   git clone https://github.com/PVM-05/PKA-Home.git Vivona
    cd Vivona
    ```
 
@@ -201,8 +201,8 @@ Hệ thống tuân thủ nghiêm ngặt nguyên tắc đặc quyền tối thi�
    flutter pub get
    ```
 
-3. **Cấu hình môi trường (`.env`)**:
-   Sao chép tệp mẫu `.env.example` thành `.env`:
+3. **Cấu hình môi trường (`.env` / `--dart-define`)**:
+   Sao chép tệp mẫu `.env.example` thành `.env` (chỉ dùng chạy cục bộ qua `--dart-define-from-file=.env`, **không** đóng gói `.env` vào asset phát hành):
    ```bash
    cp .env.example .env
    ```
@@ -217,12 +217,12 @@ Hệ thống tuân thủ nghiêm ngặt nguyên tắc đặc quyền tối thi�
    Để kích hoạt tính năng nhận thông báo đẩy thời gian thực trên thiết bị thật:
    - **Android**: Tải `google-services.json` từ Firebase Console và đặt vào `android/app/google-services.json` (tham khảo mẫu `android/app/google-services.example.json`).
    - **iOS**: Tải `GoogleService-Info.plist` từ Firebase Console và đặt vào `ios/Runner/GoogleService-Info.plist` (tham khảo mẫu `ios/Runner/GoogleService-Info.example.plist`).
-   > **Cơ chế Fail-Safe**: Nếu chưa bổ sung 2 tệp trên, bộ máy khởi chạy của Vivona tự động bọc khối Try/Catch bảo vệ và kích hoạt chế độ Fallback thông báo nội bộ (In-app Notification Center), bảo đảm ứng dụng vẫn khởi chạy bình thường mà không bị crash.
+   > **Cơ chế Fail-Safe**: Nếu chưa bổ sung 2 tệp trên, bộ máy khởi chạy của Vivona tự động bỏ qua plugin Google Services khi build Android và kích hoạt chế độ Fallback thông báo nội bộ (In-app Notification Center), bảo đảm build/khởi chạy an toàn mà không bị crash.
 
-5. **Khởi tạo Cơ sở dữ liệu (40 Migrations)**:
-   Áp dụng tuần tự các tệp migration trong thư mục `supabase/migrations/` trên Supabase SQL Editor:
-   - Các bảng cốt lõi: người dùng, căn hộ, hóa đơn, sự cố, phương tiện.
-   - Migration bãi đỗ xe & ô đỗ hầm: `20261106_01_parking_slots_and_vehicle_approval.sql`
+5. **Khởi tạo Cơ sở dữ liệu (51 Migrations)**:
+   Áp dụng tuần tự 51 tệp migration chính thức trong thư mục `supabase/migrations/` (`20261027010000_baseline_schema.sql` -> `20261127040000_fix_triggers_amenity_lifecycle_and_remaining_rpcs.sql`) qua Supabase CLI / SQL Editor:
+   - Các bảng cốt lõi: tổ chức, tòa nhà, người dùng, căn hộ, hóa đơn, sự cố, phương tiện.
+   - Migration bãi đỗ xe & ô đỗ hầm: `20261102010000_parking_slots_and_visitor_tickets.sql` & `20261107010000_vehicle_registration_and_slot_allocation.sql`
    - Migration bàn giao & kiểm kê tài sản: `20261107020000_digital_asset_handover_and_inspection.sql`
    - Migration cổng thanh toán thật SePay: `20261108010000_sepay_real_payment_and_webhook.sql`
    - Migration gia cố bảo mật Webhook SePay: `20261116010000_sepay_webhook_security_hardening.sql`
@@ -231,11 +231,11 @@ Hệ thống tuân thủ nghiêm ngặt nguyên tắc đặc quyền tối thi�
 6. **Chạy ứng dụng**:
    - Chạy trên điện thoại di động (Android / iOS):
      ```bash
-     flutter run
+     flutter run --dart-define-from-file=.env
      ```
    - Chạy Bàn làm việc Kế toán / Quản trị trên Web Workstation:
      ```bash
-     flutter run -d chrome
+     flutter run -d chrome --dart-define-from-file=.env
      ```
 
 ---
@@ -246,11 +246,11 @@ Dự án duy trì quy chuẩn kiểm thử nghiêm ngặt cấp độ doanh nghi
 
 - **Phân Tích Cú Pháp & Kiểm Tra Chất Lượng Mã Nguồn Tĩnh**:
   ```bash
-  dart analyze lib test
+  dart analyze --fatal-infos
   ```
-  *(Kết quả xác minh: **`No issues found!`** — 0 lỗi, 0 cảnh báo trên toàn bộ 307 file `lib/` và 381 file `test/`).*
+  *(Kết quả xác minh: **`No issues found!`** — 0 lỗi, 0 cảnh báo trên toàn bộ 388+ file `lib/` và 400+ file `test/`).*
 
-- **Chạy Toàn Bộ Test Suite Tự Động (Hơn 1.200 bài kiểm thử trên 381 test files)**:
+- **Chạy Toàn Bộ Test Suite Tự Động (Hơn 1.325 bài kiểm thử trên 400+ test files)**:
   ```bash
   flutter test
   ```
@@ -274,7 +274,7 @@ Dự án duy trì quy chuẩn kiểm thử nghiêm ngặt cấp độ doanh nghi
 | **Kênh Thông Báo Zalo ZNS & SMS Brandname** | Tự động gửi thông báo hóa đơn, nhắc nợ và cảnh báo sự cố khẩn cấp trực tiếp đến số Zalo / SMS của cư dân qua eSMS / SpeedSMS / Zalo OA. | *Đã có FCM và in-app notification center; chuẩn bị cổng Webhook đối tác viễn thông.* |
 | **Giám Sát Vận Hành & Lỗi (Crashlytics & Sentry)** | Tích hợp Sentry và Firebase Crashlytics để thu thập stacktrace thời gian thực từ máy người dùng, phát hiện sớm các lỗi phát sinh ngoài môi trường sản xuất. | *Dự kiến bổ sung khi đóng gói bản phát hành Play Store / App Store.* |
 | **Quốc Tế Hóa Đa Ngôn Ngữ (i18n)** | Hỗ trợ Tiếng Anh (EN), Hàn Quốc (KR), Nhật Bản (JA) phục vụ cư dân và khách thuê người nước ngoài tại các khu đô thị cao cấp. | *Toàn bộ nhãn dán UI đã được quy chuẩn hóa; sẵn sàng tách tệp `.arb` qua thư mục `l10n/`.* |
-| **Nghiệp Vụ Hiện Trường Nâng Cao** | Bổ sung phân hệ Tuần tra bảo vệ theo ca trực (Guard Patrol QR Check-in) và Đăng ký nuôi thú cưng (Pet Registry) theo nội quy chung cư. | *Dự kiến triển khai trong phiên bản v2.2.* |
+| **Nghiệp Vụ Hiện Trường Nâng Cao** | Bổ sung phân hệ Tuần tra bảo vệ theo ca trực (Guard Patrol QR Check-in) và Đăng ký nuôi thú cưng (Pet Registry) theo nội quy chung cư. | *Dự kiến triển khai trong phiên bản v2.4+.* |
 | **Tích Hợp Phần Cứng IoT Tòa Nhà** | Kết nối điều khiển barie tự động và phân tầng thang máy qua giao thức mở MQTT / REST API. | *Kiến trúc backend đã sẵn sàng tiếp nhận Webhook thiết bị.* |
 | **Quy Trình Phát Hành Tự Động (Fastlane CI/CD)** | Thiết lập Fastlane tự động ký chứng chỉ, build bundle `.aab`/`.ipa` và phân phối lên Google Play Internal Test & Apple TestFlight. | *Đang chuẩn bị kịch bản `Fastfile` trong CI/CD.* |
 

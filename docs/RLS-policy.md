@@ -1,34 +1,33 @@
 # Thiết kế RLS Policy (Row Level Security)
 
-Để đảm bảo an toàn dữ liệu, toàn bộ các bảng trong Supabase sẽ được bật RLS. Dưới đây là các chính sách (Policy) chi tiết:
+Để đảm bảo an toàn dữ liệu đa cơ sở (Multi-Tenant Isolation), **100% bảng nghiệp vụ** trong schema `public` đều bật RLS, kiểm soát truy cập thông qua `can_access_building`, `can_access_apartment`, `is_building_staff` (tích hợp cổng MFA AAL2 và ủy quyền `role_delegations`) và `is_super_admin`. Tuyệt đối không có policy `USING (true)` cho dữ liệu cư dân/tòa nhà.
 
 ## 1. Bảng `users`
-- **SELECT**: Người dùng được phép đọc thông tin của chính mình (chỉ dòng có `id = auth.uid()`). Ban quản lý được xem toàn bộ.
-- **INSERT**: Tạo qua Supabase Auth trigger khi người dùng đăng ký.
-- **DELETE**: Chỉ Ban quản lý mới được quyền xóa tài khoản.
+- **SELECT**: Người dùng được phép đọc thông tin của chính mình (`id = auth.uid()`). Nhân sự tòa nhà (`is_building_staff`) chỉ đọc được hồ sơ cư dân/nhân sự thuộc tòa nhà mình quản lý; `is_super_admin()` (AAL2) xem được toàn bộ tổ chức.
+- **INSERT**: Tạo qua Supabase Auth trigger hoặc quy trình kích hoạt cư dân hợp lệ.
+- **DELETE**: Chỉ Super Admin / Ban quản lý được phân quyền theo phạm vi tòa nhà.
 - **UPDATE**: 
-  - Ban quản lý có toàn quyền cập nhật (phân công vai trò, khóa tài khoản...).
-  - Cư dân được phép cập nhật thông tin cá nhân (`full_name`, `phone`) nhưng **tuyệt đối không được phép sửa `role`**.
+  - Nhân sự quản trị được phân quyền cập nhật hồ sơ nhân sự/khóa tài khoản trong phạm vi tòa nhà; cư dân chỉ sửa `full_name`, `phone` của chính mình qua `update_own_profile`.
   - **Cơ chế phòng thủ 3 lớp (Defense-in-Depth) chống Leo thang đặc quyền (Privilege Escalation):**
-    1. **Trigger cấp CSDL (`trg_prevent_role_self_escalation`)**: Bắt sự kiện `BEFORE UPDATE`, ném ngoại lệ nếu `role` bị thay đổi bởi bất kỳ ai không phải Management (chặn đứng mọi nỗ lực can thiệp kể cả khi vượt qua được RLS).
-    2. **RLS WITH CHECK**: Policy UPDATE ràng buộc chặt chẽ `WITH CHECK (auth.uid() = id AND role = (SELECT role FROM users WHERE id = auth.uid()))`, từ chối câu lệnh UPDATE nếu payload chứa role khác.
-    3. **RPC Function an toàn (`update_own_profile`)**: Đóng gói cập nhật hồ sơ với `SECURITY DEFINER`, chỉ nhận 2 tham số `p_full_name` và `p_phone`, loại bỏ hoàn toàn khả năng can thiệp cột `role` từ phía Client.
+    1. **Trigger cấp CSDL (`trg_prevent_role_self_escalation`)**: Chặn tự sửa `role` qua bất kỳ kênh REST/Client nào.
+    2. **RLS WITH CHECK**: Từ chối UPDATE nếu payload thay đổi `role` trái phép.
+    3. **RPC Function an toàn (`update_own_profile`)**: Chỉ nhận thông tin hồ sơ cơ bản, loại bỏ hoàn toàn tham số `role`.
 
 ## 2. Bảng `apartments`
-- **SELECT**: Cư dân được xem thông tin căn hộ của mình (dựa vào JOIN với bảng `residents_apartments`). Ban quản lý xem được toàn bộ.
-- **INSERT/UPDATE/DELETE**: Cấm cư dân. Chỉ Ban quản lý mới được quyền.
+- **SELECT**: Cư dân xem thông tin căn hộ thuộc về mình (`residents_apartments`); nhân sự tòa nhà xem căn hộ trong tòa nhà được giao (`can_access_building`). Người chưa đăng nhập (`anon`) bị từ chối tuyệt đối.
+- **INSERT/UPDATE/DELETE**: Chỉ nhân sự Ban quản lý thuộc tòa nhà tương ứng (`is_building_staff`).
 
 ## 3. Bảng `residents_apartments`
-- **SELECT**: Cư dân chỉ xem được bản ghi có `user_id = auth.uid()`. Ban quản lý xem được toàn bộ.
-- **INSERT/UPDATE/DELETE**: Chỉ Ban quản lý được quyền gắn hoặc gỡ bỏ cư dân khỏi căn hộ.
+- **SELECT**: Cư dân chỉ xem bản ghi `user_id = auth.uid()` (hoặc thành viên cùng căn hộ qua RPC `get_co_residents`). Nhân sự tòa nhà chỉ xem căn hộ thuộc tòa nhà mình phụ trách.
+- **INSERT/UPDATE/DELETE**: Chỉ Ban quản lý tòa nhà được phân quyền mới được gắn hoặc kết thúc cư trú.
 
 ## 4. Bảng `invoices` và `invoice_items`
-- **SELECT**: Cư dân chỉ được đọc hóa đơn thuộc `apartment_id` mà họ đang ở. Ban quản lý đọc toàn bộ.
-- **UPDATE**: Cư dân chỉ được quyền cập nhật `status` từ `unpaid` sang `pending_confirmation`. Ban quản lý được quyền cập nhật mọi `status`.
-- **INSERT/DELETE**: Chỉ Ban quản lý được lập hoặc xóa hóa đơn.
+- **SELECT**: Cư dân chỉ đọc hóa đơn thuộc căn hộ mình (`can_access_apartment`); kế toán/BQL chỉ đọc hóa đơn của tòa nhà mình phụ trách.
+- **UPDATE**: **Cấm tuyệt đối cư dân cập nhật `invoices.status`** qua REST API. Trạng thái `paid` chỉ được chuyển qua `process_sepay_webhook`, `vnpay-ipn` hoặc `record_manual_payment` (BQL/Kế toán).
+- **INSERT/DELETE**: Chỉ Ban quản lý / Kế toán tòa nhà (`is_building_staff`).
 
 ## 5. Bảng `issue_reports`
-- **SELECT**: Cư dân đọc được các phản ánh có `reporter_id = auth.uid()` hoặc thuộc `apartment_id` của họ. BQL đọc toàn bộ.
+- **SELECT**: Cư dân đọc phản ánh thuộc căn hộ mình (`can_access_apartment`). Nhân sự tòa nhà chỉ đọc phản ánh trong phạm vi tòa nhà mình quản lý.
 - **INSERT**: Cư dân được phép tạo phản ánh mới (`reporter_id` bắt buộc phải là `auth.uid()`).
 - **UPDATE**: Cư dân không được tự ý sửa nội dung phản ánh sau khi gửi. Ban quản lý được cập nhật `status` và `assigned_staff_id`.
 - **DELETE**: Không ai được xóa (Soft delete hoặc giữ lại làm lịch sử).
@@ -42,14 +41,15 @@
 - **SELECT (Download)**: Giới hạn người dùng đã đăng nhập (`authenticated`), bao gồm cư dân trong tòa nhà và Ban quản lý/kỹ thuật viên xử lý sự cố.
 
 ## 8. Bảng `vehicles`
-- **SELECT**: Cư dân chỉ xem các phương tiện thuộc căn hộ của mình (dựa vào `residents_apartments`). Ban quản lý xem được toàn bộ danh sách xe.
-- **INSERT**: Cư dân được phép đăng ký thêm xe vào căn hộ mình đang ở (tuân thủ giới hạn tối đa 2 xe máy, 1 ô tô qua trigger).
-- **UPDATE**: Cư dân chỉ được chỉnh sửa hoặc nộp lại thông tin khi trạng thái là `pending` hoặc `rejected`. Ban quản lý có quyền duyệt (`approved`) hoặc từ chối (`rejected`) kèm lý do (`rejection_reason`).
-- **DELETE**: Cư dân được xóa xe ở trạng thái chờ duyệt hoặc từ chối. Ban quản lý có quyền xóa toàn bộ.
+- **SELECT**: Cư dân chỉ xem phương tiện thuộc căn hộ của mình (`can_access_apartment`). Nhân sự tòa nhà xem danh sách xe trong phạm vi tòa nhà được giao.
+- **INSERT**: Cư dân đăng ký xe vào căn hộ mình đang ở (trigger `check_vehicle_limits` kiểm soát giới hạn số lượng cho `motorbike`/`motorcycle`).
+- **UPDATE**: Cư dân sửa/hủy xe `pending` qua RPC an toàn (`update_pending_vehicle`, `cancel_pending_vehicle`). Nhân sự tòa nhà duyệt hoặc từ chối kèm lý do.
+- **DELETE**: Giới hạn theo nhân sự tòa nhà / chính chủ với xe chờ duyệt.
 
-## 9. Bảng `payment_transactions`
-- **SELECT**: Cư dân xem lịch sử giao dịch thanh toán thuộc căn hộ của mình. Ban quản lý và kế toán xem toàn bộ.
-- **INSERT/UPDATE**: Khởi tạo và cập nhật qua các hàm an toàn `simulate_unified_payment` (RPC) hoặc `record_manual_payment` (BQL). Trực tiếp qua REST API bị hạn chế nghiêm ngặt bởi RLS.
+## 9. Bảng `payment_transactions` & `building_payment_secrets`
+- **SELECT (`payment_transactions`)**: Cư dân xem lịch sử giao dịch thuộc căn hộ mình (`can_access_apartment`); BQL/Kế toán xem theo tòa nhà được phân công.
+- **INSERT/UPDATE (`payment_transactions`)**: Thực hiện qua Webhook xác thực (`sepay-webhook`, `vnpay-ipn`) và RPC quản trị (`record_manual_payment`, `record_manual_amenity_payment`, `reconcile_unmatched_payment_transaction`). Cấm cư dân chèn/sửa trực tiếp qua REST API.
+- **`building_payment_secrets`**: Lưu khóa `sepay_api_key` và `vnpay_hash_secret`; thu hồi hoàn toàn quyền truy cập của `anon` và `resident`, chỉ mở cho Admin/hàm `service_role`.
 
 ## 10. Bảng `building_amenities` & `amenity_bookings`
 - **`building_amenities`**: Mọi người dùng `authenticated` đều có quyền xem danh sách tiện ích, biểu phí và khung giờ hoạt động (`SELECT`). Chỉ Ban quản lý có quyền thêm/sửa/xóa (`INSERT/UPDATE/DELETE`).

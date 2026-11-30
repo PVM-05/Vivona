@@ -29,6 +29,7 @@ class SyncActionModel {
   final SyncStatus status;
   final String? lastError;
   final String idempotencyKey;
+  final String? userId;
 
   const SyncActionModel({
     required this.id,
@@ -40,6 +41,7 @@ class SyncActionModel {
     this.status = SyncStatus.pending,
     this.lastError,
     required this.idempotencyKey,
+    this.userId,
   });
 
   SyncActionModel copyWith({
@@ -52,6 +54,7 @@ class SyncActionModel {
     SyncStatus? status,
     String? lastError,
     String? idempotencyKey,
+    String? userId,
   }) {
     return SyncActionModel(
       id: id ?? this.id,
@@ -63,6 +66,7 @@ class SyncActionModel {
       status: status ?? this.status,
       lastError: lastError ?? this.lastError,
       idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      userId: userId ?? this.userId,
     );
   }
 
@@ -79,6 +83,7 @@ class SyncActionModel {
       status: SyncStatus.fromString(json['status']?.toString()),
       lastError: json['last_error']?.toString(),
       idempotencyKey: json['idempotency_key']?.toString() ?? '',
+      userId: json['user_id']?.toString(),
     );
   }
 
@@ -92,5 +97,6 @@ class SyncActionModel {
     'status': status.name,
     'last_error': lastError,
     'idempotency_key': idempotencyKey,
+    if (userId != null) 'user_id': userId,
   };
 }

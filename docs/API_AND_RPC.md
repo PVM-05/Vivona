@@ -4,22 +4,24 @@
 
 ---
 
-## 1. Danh Sách 10 RPCs Cốt Lõi Hệ Thống
+## 1. Danh Sách RPCs Cốt Lõi Hệ Thống (51 Migrations Production)
 
-| STT | Tên Stored Procedure | Quyền Hạn (RBAC) | Mục Đích Nghiệp Vụ |
+> **Lưu ý An Ninh:** Hàm thử nghiệm cũ `simulate_unified_payment` đã bị **thu hồi quyền thực thi trên Production** (chỉ giữ quyền quản trị/service). Mọi luồng thanh toán thương mại bắt buộc đi qua `sepay-webhook` (`process_sepay_webhook`), `vnpay-ipn` hoặc `record_manual_payment` / `record_manual_amenity_payment` (BQL/Kế toán xác nhận).
+
+| STT | Tên Stored Procedure | Quyền Hạn (RBAC & Tenant-Scoped) | Mục Đích Nghiệp Vụ |
 | :--- | :--- | :--- | :--- |
-| 1 | `create_invoice_with_items` | `accountant`, `admin`, `management` | Tạo hóa đơn kèm mảng các hạng mục phí nguyên tử trong 1 giao dịch. |
-| 2 | `generate_valid_bulk_invoices` | `accountant`, `admin`, `management` | Lập hóa đơn hàng loạt tự động theo danh sách căn hộ kèm bước kiểm tra trùng lặp. |
-| 3 | `simulate_unified_payment` | `authenticated` (Cư dân & BQL) | Cổng thanh toán đồng nhất: xử lý VietQR, Chuyển khoản (`PENDING`) và Tiền mặt. |
-| 4 | `record_manual_payment` | `accountant`, `admin`, `management` | BQL/Kế toán xác nhận thu tiền trực tiếp và chuyển trạng thái giao dịch sang `paid`. |
-| 5 | `book_amenity_slot` | `resident`, `management` | Đặt lịch tiện ích, kiểm tra sức chứa khả dụng theo thời gian thực và đẩy vào danh sách chờ. |
-| 6 | `cancel_amenity_booking` | `resident` (chính chủ), `management` | Tự hủy lịch an toàn, hoàn phí/cọc và đôn người trong danh sách chờ (`waitlist`) lên thay thế. |
-| 7 | `check_and_generate_invoice_due_reminders` | `accountant`, `admin`, `cron_job` | Quét tự động các hóa đơn chưa thanh toán theo 3 cấp độ (trước hạn 3 ngày, đúng hạn, quá hạn). |
-| 8 | `approve_meter_reading` | `accountant`, `admin`, `management` | Thẩm định số điện nước cư dân gửi, duyệt chỉ số và kết chuyển sang hóa đơn dịch vụ. |
-| 9 | `record_maintenance_fund_expense` | `accountant`, `admin` | Trích tiền từ Quỹ Bảo Trì tòa nhà phục vụ sửa chữa lớn, tự động ghi sổ cái kiểm toán. |
-| 10 | `is_admin_or_accountant` | `SECURITY DEFINER Helper` | Hàm tiện ích nội tại kiểm tra vai trò người dùng trong CSDL an toàn. |
-| 11 | `process_bank_payment_webhook` | `service_role`, `gateway` | Webhook biến động số dư VietQR Napas 247: tự động gạch nợ hóa đơn, chống trùng, kích hoạt audit log và thông báo. |
-| 12 | `get_effective_user_role` | `authenticated` | Tính toán vai trò thực tế của người dùng kết hợp ủy quyền vai trò có thời hạn (`role_delegations`). |
+| 1 | `create_invoice_with_items` | `is_building_staff` (`accountant`, `admin`, `management`, `manager`, `owner`) | Tạo hóa đơn kèm mảng hạng mục phí nguyên tử, tính tổng tiền trước khi kích hoạt thông báo. |
+| 2 | `generate_valid_bulk_invoices` | `is_building_staff` (`accountant`, `admin`, `management`, `manager`, `owner`) | Lập hóa đơn hàng loạt theo danh sách căn hộ thuộc tòa nhà đang chọn, tránh phát hành trùng kỳ. |
+| 3 | `process_sepay_webhook` | `service_role` (Edge Function `sepay-webhook`) | Gạch nợ biến động số dư VietQR SePay theo `building_id`, hỗ trợ trả góp/nộp thừa (`apartment_ledger_entries`). |
+| 4 | `reconcile_unmatched_payment_transaction` | `is_building_staff` (`accountant`, `admin`, `management`, `manager`, `owner`) | Đối soát giao dịch chưa khớp (`UNMATCHED`) vào hóa đơn thực tế trên Bàn Kế toán Web. |
+| 5 | `record_manual_payment` | `is_building_staff` (`accountant`, `admin`, `management`, `manager`, `owner`) | BQL/Kế toán xác nhận thu tiền trực tiếp tại quầy và chuyển hóa đơn sang `paid`. |
+| 6 | `book_amenity_slot` | `can_access_apartment` (`resident`, `management`) | Đặt lịch tiện ích kiểm tra khớp tòa nhà, sức chứa thực tế, bảo trì và đẩy vào danh sách chờ (`waitlist`). |
+| 7 | `cancel_amenity_booking` | Chính chủ hoặc `is_building_staff` | Tự hủy lịch an toàn và kích hoạt trigger đôn người trong danh sách chờ (`waitlist`) lên thay thế. |
+| 8 | `check_and_generate_invoice_due_reminders` | `service_role`, `cron_job`, `is_building_staff` | Quét tự động hóa đơn chưa thanh toán theo 3 cấp độ (trước hạn 3 ngày, đúng hạn, quá hạn). |
+| 9 | `approve_meter_reading` | `is_building_staff` (`accountant`, `admin`, `management`, `technician`, `staff`) | Thẩm định chỉ số điện nước, chống lùi số và kết chuyển hóa đơn dịch vụ. |
+| 10 | `record_maintenance_fund_transaction` | `is_building_staff` (`admin`, `management`, `manager`, `owner`, `accountant`) | Thu/chi Quỹ Bảo Trì 2% tòa nhà với chữ ký thống nhất, tự động ghi sổ cái kiểm toán. |
+| 11 | `record_pdpl_consent` | `authenticated` (Chính chủ `auth.uid()`) | Ghi nhận/rút lại bằng chứng đồng thuận xử lý dữ liệu cá nhân theo Luật 91/2025/QH15. |
+| 12 | `get_effective_user_role` | `authenticated` / helper nội bộ | Tính toán vai trò thực tế kết hợp ủy quyền có thời hạn (`role_delegations`) theo tòa nhà. |
 
 ---
 
@@ -32,22 +34,21 @@ Tạo một hóa đơn mới kèm danh sách các hạng mục phí con trong m�
   ```sql
   create_invoice_with_items(
       p_apartment_id UUID,
-      p_period DATE,
+      p_period CHARACTER VARYING,
       p_due_date DATE,
-      p_items JSONB,
-      p_notes TEXT DEFAULT NULL
+      p_items JSONB
   ) RETURNS UUID
   ```
 - **Tham số vào:**
   - `p_apartment_id`: ID căn hộ cần lập hóa đơn.
-  - `p_period`: Kỳ thu phí (VD: `'2026-10-01'`).
-  - `p_due_date`: Hạn chót thanh toán (VD: `'2026-10-15'`).
+  - `p_period`: Kỳ thu phí (VD: `'2026-11'` hoặc `'11/2026'`).
+  - `p_due_date`: Hạn chót thanh toán (VD: `'2026-11-30'`).
   - `p_items`: Mảng JSON chứa chi tiết các khoản phí:
     ```json
     [
-      {"fee_type": "rent", "unit_price": 5000000, "quantity": 1, "description": "Tiền phòng tháng 10"},
-      {"fee_type": "electricity", "unit_price": 3500, "quantity": 120, "description": "Điện tiêu thụ 120 kWh"},
-      {"fee_type": "water", "unit_price": 25000, "quantity": 8, "description": "Nước sinh hoạt 8 m3"}
+      {"fee_type": "management", "unit_price": 10000, "quantity": 75},
+      {"fee_type": "electricity", "unit_price": 3500, "quantity": 120},
+      {"fee_type": "water", "unit_price": 18000, "quantity": 8}
     ]
     ```
 - **Giá trị trả về:** `UUID` của hóa đơn vừa tạo trong bảng `invoices`.
@@ -75,23 +76,11 @@ Phát hành hóa đơn hàng loạt cho toàn bộ cơ sở hoặc danh sách c�
 
 ---
 
-### 2.3. RPC: `simulate_unified_payment`
-Xử lý thanh toán đồng nhất cho cả Tiện ích lẫn Hóa đơn dịch vụ.
-
-- **Chữ ký (Signature):**
-  ```sql
-  simulate_unified_payment(
-      p_target_type TEXT, -- 'invoice' hoặc 'amenity_booking'
-      p_target_id UUID,
-      p_payment_method TEXT, -- 'vietqr' | 'bank_transfer' | 'cash'
-      p_amount NUMERIC,
-      p_is_pending BOOLEAN DEFAULT false
-  ) RETURNS JSONB
-  ```
-- **Hành vi xử lý:**
-  - Khi `p_is_pending = true` (Chuyển khoản cần đối soát): Trạng thái hóa đơn chuyển sang `pending_confirmation`.
-  - Khi `p_is_pending = false` (Thanh toán trực tuyến thành công): Trạng thái hóa đơn chuyển sang `paid`, gán `paid_at = now()`, sinh mã biên lai điện tử và tự động kích hoạt trigger gửi thông báo cho Cư Dân.
-  - Tích hợp cơ chế **Chống gửi lặp (Idempotency)** và khóa dòng `FOR UPDATE` chống race-condition.
+### 2.3. RPC: `process_sepay_webhook` (Thay thế luồng thanh toán giả lập)
+Hàm `simulate_unified_payment` đã bị thu hồi quyền trên Production; giao dịch VietQR thực tế đi qua Edge Function `sepay-webhook` gọi `process_sepay_webhook(p_payload JSONB, p_api_key TEXT)` (và luồng thẻ/ví đi qua `create-vnpay-url` -> `vnpay-ipn`):
+- Đối chiếu bắt buộc `p_api_key` với bảng bí mật `building_payment_secrets` theo **đúng `building_id` của hóa đơn** (chống Cross-Tenant Spoofing).
+- Sử dụng `Idempotency Key` (`gateway_transaction_id`) + khóa dòng `FOR UPDATE`, hỗ trợ cộng dồn thanh toán từng phần (`PARTIAL_PAID`) và ghi Có tiền nộp thừa (`OVERPAID`) vào sổ cái căn hộ `apartment_ledger_entries`.
+- Khi thanh toán thủ công tại quầy, BQL/Kế toán sử dụng `record_manual_payment` (hóa đơn) hoặc `record_manual_amenity_payment` (tiện ích).
 
 ---
 

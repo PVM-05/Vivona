@@ -1,11 +1,11 @@
 import java.io.FileInputStream
 import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
 }
 
 val keystoreProperties = Properties()
@@ -44,22 +44,43 @@ android {
         versionName = flutter.versionName
     }
 
+    val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.takeIf { it.isNotBlank() }
+    val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
+    val releaseStoreFile = keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+    val releaseStorePassword = keystoreProperties.getProperty("storePassword")?.takeIf { it.isNotBlank() }
+    val hasValidReleaseKeystore = targetKeystoreFile != null &&
+        releaseKeyAlias != null &&
+        releaseKeyPassword != null &&
+        releaseStoreFile != null &&
+        releaseStorePassword != null
+
+    if (System.getenv("CI_RELEASE") == "true" && !hasValidReleaseKeystore) {
+        throw GradleException("Missing valid key.properties release keystore configuration for CI_RELEASE")
+    }
+
     signingConfigs {
         create("release") {
-            if (targetKeystoreFile != null) {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
+            if (hasValidReleaseKeystore) {
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (targetKeystoreFile != null) {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = if (hasValidReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
+                logger.warn("[Vivona] key.properties missing or incomplete; using debug signing locally.")
                 signingConfigs.getByName("debug")
             }
         }
@@ -78,4 +99,10 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("[Vivona] google-services.json not found; skipping Google Services plugin (FCM disabled).")
 }
