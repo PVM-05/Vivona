@@ -15,7 +15,9 @@ class NotificationRepository {
     if (buildingId != null) {
       query = query.eq('building_id', buildingId);
     }
-    final response = await query.order('created_at', ascending: false);
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 99);
 
     return (response as List).map((json) => NotificationModel.fromJson(json)).toList();
   }
@@ -27,6 +29,7 @@ class NotificationRepository {
         .stream(primaryKey: ['id'])
         .eq('user_id', userId)
         .order('created_at', ascending: false)
+        .limit(100)
         .map((rows) {
           var filtered = rows;
           if (buildingId != null) {
@@ -89,5 +92,29 @@ class NotificationRepository {
       params: buildingId != null ? {'p_building_id': buildingId} : {},
     );
     return (result as num?)?.toInt() ?? 0;
+  }
+}
+
+/// Extension phân trang cho [NotificationRepository] (không làm vỡ các mock `implements NotificationRepository`).
+extension NotificationRepositoryPagination on NotificationRepository {
+  Future<List<NotificationModel>> getNotificationsPage(
+    String userId, {
+    String? buildingId,
+    int page = 0,
+    int pageSize = 30,
+  }) async {
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+    var query = _client.from('notifications').select().eq('user_id', userId);
+    if (buildingId != null && buildingId.isNotEmpty) {
+      query = query.eq('building_id', buildingId);
+    }
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(from, to);
+
+    return (response as List)
+        .map((json) => NotificationModel.fromJson(json))
+        .toList();
   }
 }

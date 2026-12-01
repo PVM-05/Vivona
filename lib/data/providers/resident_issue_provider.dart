@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/paginated_list.dart';
 import '../../../data/models/issue_model.dart';
@@ -81,6 +82,36 @@ class ResidentIssuePaginatedNotifier extends StateNotifier<AsyncValue<PaginatedL
       state = AsyncValue.data(current.copyWith(isLoadingMore: false));
     }
   }
+
+  /// Làm mới âm thầm khi có sự kiện Realtime mà không reset trạng thái loading hay mất vị trí cuộn
+  Future<void> refreshSilently() async {
+    final current = state.valueOrNull;
+    if (current == null) {
+      return fetchInitial();
+    }
+    final fetchCount = current.items.length > _pageSize
+        ? current.items.length
+        : _pageSize;
+    try {
+      final response = await _repo.fetchIssues(
+        apartmentId: _apartmentId,
+        limit: fetchCount,
+        offset: 0,
+      );
+      final items = response.map((e) => IssueModel.fromJson(e)).toList();
+      final effectivePage = (items.length / _pageSize).ceil();
+      state = AsyncValue.data(
+        current.copyWith(
+          items: items,
+          page: effectivePage < 1 ? 1 : effectivePage,
+          hasMore: items.length >= fetchCount,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (_) {
+      // Giữ nguyên dữ liệu đang hiển thị nếu làm mới nền gặp lỗi mạng tạm thời
+    }
+  }
 }
 
 final residentIssuePaginatedProvider = StateNotifierProvider.autoDispose<
@@ -91,11 +122,23 @@ final residentIssuePaginatedProvider = StateNotifierProvider.autoDispose<
     repo: repo,
     apartmentId: activeAptId,
   );
+  Timer? cooldownTimer;
+  var pendingTrailingRefresh = false;
   ref.listen(_issueReportsStreamProvider, (previous, next) {
-    if (next.hasValue) {
-      notifier.fetchInitial();
+    if (!next.hasValue) return;
+    if (cooldownTimer == null || !cooldownTimer!.isActive) {
+      notifier.refreshSilently();
+      cooldownTimer = Timer(const Duration(milliseconds: 500), () {
+        if (pendingTrailingRefresh) {
+          pendingTrailingRefresh = false;
+          notifier.refreshSilently();
+        }
+      });
+    } else {
+      pendingTrailingRefresh = true;
     }
   });
+  ref.onDispose(() => cooldownTimer?.cancel());
   return notifier;
 });
 

@@ -3,12 +3,52 @@
 // Truy vấn FCM token của người nhận từ `public.user_fcm_tokens` và gửi Push Notification qua Firebase HTTP v1 API.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+const OAUTH_CACHE_TTL_MS = 50 * 60 * 1000; // 50 phút (token Google sống 60 phút)
+const FETCH_TIMEOUT_MS = 8000;
+
+let cachedSupabase: SupabaseClient | null = null;
+let cachedSupabaseKey = "";
+let cachedPrivateKeyPem = "";
+let cachedRsaKey: CryptoKey | null = null;
+let cachedAccessToken: string | null = null;
+let cachedAccessTokenExpiresAt = 0;
+let inFlightTokenPromise: Promise<string> | null = null;
+
+function getServiceSupabaseClient(url: string, serviceKey: string): SupabaseClient {
+  const cacheKey = `${url}:${serviceKey}`;
+  if (!cachedSupabase || cachedSupabaseKey !== cacheKey) {
+    cachedSupabase = createClient(url, serviceKey);
+    cachedSupabaseKey = cacheKey;
+  }
+  return cachedSupabase;
+}
+
+async function getImportedRsaKey(privateKeyPem: string): Promise<CryptoKey> {
+  if (cachedRsaKey && cachedPrivateKeyPem === privateKeyPem) {
+    return cachedRsaKey;
+  }
+  const keyData = pemToBinary(privateKeyPem);
+  const cryptoKey = await crypto.subtle.importKey(
+    "pkcs8",
+    keyData.buffer,
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      hash: { name: "SHA-256" },
+    },
+    false,
+    ["sign"]
+  );
+  cachedPrivateKeyPem = privateKeyPem;
+  cachedRsaKey = cryptoKey;
+  return cryptoKey;
+}
 
 /**
  * Mã hóa dữ liệu sang dạng Base64URL
@@ -42,61 +82,67 @@ function pemToBinary(pem: string): Uint8Array {
 }
 
 /**
- * Sinh Google OAuth 2.0 Access Token dùng Google Service Account và Web Crypto API
+ * Sinh hoặc tái sử dụng Google OAuth 2.0 Access Token (cache 50 phút + gộp request trùng)
  */
-async function getGoogleAccessToken(clientEmail: string, privateKeyPem: string): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
-  const header = { alg: "RS256", typ: "JWT" };
-  const claimSet = {
-    iss: clientEmail,
-    scope: "https://www.googleapis.com/auth/firebase.messaging",
-    aud: "https://oauth2.googleapis.com/token",
-    exp: now + 3600,
-    iat: now,
-  };
-
-  const encodedHeader = base64UrlEncode(JSON.stringify(header));
-  const encodedClaimSet = base64UrlEncode(JSON.stringify(claimSet));
-  const unsignedToken = `${encodedHeader}.${encodedClaimSet}`;
-
-  const keyData = pemToBinary(privateKeyPem);
-  const cryptoKey = await crypto.subtle.importKey(
-    "pkcs8",
-    keyData.buffer,
-    {
-      name: "RSASSA-PKCS1-v1_5",
-      hash: { name: "SHA-256" },
-    },
-    false,
-    ["sign"]
-  );
-
-  const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5",
-    cryptoKey,
-    new TextEncoder().encode(unsignedToken)
-  );
-
-  const encodedSignature = base64UrlEncode(new Uint8Array(signature));
-  const jwt = `${unsignedToken}.${encodedSignature}`;
-
-  // Đổi JWT lấy Access Token từ Google OAuth 2.0
-  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: jwt,
-    }),
-  });
-
-  if (!tokenRes.ok) {
-    const errText = await tokenRes.text();
-    throw new Error(`Google OAuth error (${tokenRes.status}): ${errText}`);
+async function getCachedGoogleAccessToken(clientEmail: string, privateKeyPem: string): Promise<string> {
+  const nowMs = Date.now();
+  if (cachedAccessToken && nowMs < cachedAccessTokenExpiresAt) {
+    return cachedAccessToken;
+  }
+  if (inFlightTokenPromise) {
+    return await inFlightTokenPromise;
   }
 
-  const tokenJson = await tokenRes.json();
-  return tokenJson.access_token;
+  inFlightTokenPromise = (async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const header = { alg: "RS256", typ: "JWT" };
+    const claimSet = {
+      iss: clientEmail,
+      scope: "https://www.googleapis.com/auth/firebase.messaging",
+      aud: "https://oauth2.googleapis.com/token",
+      exp: now + 3600,
+      iat: now,
+    };
+
+    const encodedHeader = base64UrlEncode(JSON.stringify(header));
+    const encodedClaimSet = base64UrlEncode(JSON.stringify(claimSet));
+    const unsignedToken = `${encodedHeader}.${encodedClaimSet}`;
+
+    const cryptoKey = await getImportedRsaKey(privateKeyPem);
+    const signature = await crypto.subtle.sign(
+      "RSASSA-PKCS1-v1_5",
+      cryptoKey,
+      new TextEncoder().encode(unsignedToken)
+    );
+
+    const encodedSignature = base64UrlEncode(new Uint8Array(signature));
+    const jwt = `${unsignedToken}.${encodedSignature}`;
+
+    // Đổi JWT lấy Access Token từ Google OAuth 2.0 (có timeout 8s)
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: jwt,
+      }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+
+    if (!tokenRes.ok) {
+      const errText = await tokenRes.text();
+      throw new Error(`Google OAuth error (${tokenRes.status}): ${errText}`);
+    }
+
+    const tokenJson = await tokenRes.json();
+    cachedAccessToken = tokenJson.access_token;
+    cachedAccessTokenExpiresAt = Date.now() + OAUTH_CACHE_TTL_MS;
+    return tokenJson.access_token as string;
+  })().finally(() => {
+    inFlightTokenPromise = null;
+  });
+
+  return await inFlightTokenPromise;
 }
 
 /**
@@ -148,7 +194,7 @@ serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabase = getServiceSupabaseClient(supabaseUrl, supabaseServiceKey);
 
     // Xác thực nguồn gọi an toàn: Service Role, Webhook Secret hoặc đọc bản ghi xác thực từ CSDL
     const authHeader = req.headers.get("Authorization");
@@ -159,6 +205,14 @@ serve(async (req) => {
 
     // Luôn lấy nội dung thực tế từ CSDL (không bao giờ tin title/body từ request bên ngoài)
     let authoritativeNotif = notification;
+    let tokens: Array<{ token: string }> | null = null;
+    let tokenError: unknown = null;
+
+    const tokensQuery = supabase
+      .from("user_fcm_tokens")
+      .select("token")
+      .eq("user_id", notification.user_id)
+      .limit(20);
 
     if (!isServiceRole && !isSecretMatch) {
       if (!notification.id) {
@@ -167,31 +221,34 @@ serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      // Kiểm tra chéo: Bản ghi thông báo phải thực sự tồn tại, chưa đọc, mới phát sinh trong 5 phút và khớp recipient
+      // Chạy song song kiểm tra chéo thông báo & lấy danh sách FCM token của user
       const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-      const { data: dbNotif, error: verifyError } = await supabase
-        .from("notifications")
-        .select("id, user_id, title, body, type, created_at, is_read")
-        .eq("id", notification.id)
-        .eq("user_id", notification.user_id)
-        .eq("is_read", false)
-        .gte("created_at", fiveMinutesAgo)
-        .maybeSingle();
+      const [verifyRes, tokenRes] = await Promise.all([
+        supabase
+          .from("notifications")
+          .select("id, user_id, title, body, type, created_at, is_read")
+          .eq("id", notification.id)
+          .eq("user_id", notification.user_id)
+          .eq("is_read", false)
+          .gte("created_at", fiveMinutesAgo)
+          .maybeSingle(),
+        tokensQuery,
+      ]);
 
-      if (verifyError || !dbNotif) {
+      if (verifyRes.error || !verifyRes.data) {
         return new Response(JSON.stringify({ error: "Forbidden: Notification record invalid, expired, or recipient mismatch" }), {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      authoritativeNotif = dbNotif;
+      authoritativeNotif = verifyRes.data;
+      tokens = tokenRes.data;
+      tokenError = tokenRes.error;
+    } else {
+      const tokenRes = await tokensQuery;
+      tokens = tokenRes.data;
+      tokenError = tokenRes.error;
     }
-
-    // 1. Lấy danh sách FCM token còn hiệu lực của user
-    const { data: tokens, error: tokenError } = await supabase
-      .from("user_fcm_tokens")
-      .select("token")
-      .eq("user_id", notification.user_id);
 
     if (tokenError || !tokens || tokens.length === 0) {
       return new Response(JSON.stringify({ message: "No FCM tokens registered for user" }), {
@@ -212,11 +269,12 @@ serve(async (req) => {
       });
     }
 
-    // 3. Lấy Google OAuth 2.0 Access Token
-    const accessToken = await getGoogleAccessToken(credentials.clientEmail, credentials.privateKey);
+    // 3. Lấy Google OAuth 2.0 Access Token (đã cache 50 phút)
+    const accessToken = await getCachedGoogleAccessToken(credentials.clientEmail, credentials.privateKey);
 
     // 4. Gửi thông báo đến từng thiết bị qua Firebase Cloud Messaging HTTP v1 API
     const fcmEndpoint = `https://fcm.googleapis.com/v1/projects/${credentials.projectId}/messages:send`;
+    const staleTokens: string[] = [];
     
     const sendResults = await Promise.all(
       tokens.map(async ({ token }) => {
@@ -241,13 +299,13 @@ serve(async (req) => {
                 },
               },
             }),
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           });
 
           if (!response.ok) {
             const resText = await response.text();
-            // Nếu token không còn hợp lệ (UNREGISTERED / NOT_FOUND), tự động dọn dẹp khỏi CSDL
             if (response.status === 404 || resText.includes("UNREGISTERED") || resText.includes("NOT_FOUND")) {
-              await supabase.from("user_fcm_tokens").delete().eq("token", token);
+              staleTokens.push(token);
             }
             return false;
           }
@@ -258,6 +316,11 @@ serve(async (req) => {
         }
       })
     );
+
+    // Dọn hàng loạt các FCM token hết hạn trong 1 câu truy vấn duy nhất
+    if (staleTokens.length > 0) {
+      await supabase.from("user_fcm_tokens").delete().in("token", staleTokens);
+    }
 
     const successCount = sendResults.filter(Boolean).length;
     const isSuccess = successCount > 0;

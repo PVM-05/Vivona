@@ -3,10 +3,13 @@ import '../../core/supabase_config.dart';
 import '../models/vehicle_model.dart';
 import '../repositories/vehicle_repository.dart';
 import 'auth_provider.dart';
+import 'building_provider.dart';
+import 'dashboard_providers.dart';
 import 'resident_apartment_provider.dart';
 
 final vehicleRepositoryProvider = Provider<VehicleRepository>((ref) {
-  return VehicleRepository();
+  final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
+  return VehicleRepository(null, effectiveBuildingId);
 });
 
 /// Lấy ID căn hộ của cư dân đang đăng nhập
@@ -58,17 +61,21 @@ final apartmentVehicleCountsProvider = FutureProvider.family<Map<String, int>, S
   return await repo.getVehicleCounts(apartmentId);
 });
 
-/// Danh sách toàn bộ xe dành cho Ban Quản Lý (lọc theo status)
+/// Danh sách toàn bộ xe dành cho Ban Quản Lý (lọc theo status & tòa nhà)
 final allVehiclesProvider = FutureProvider.family<List<VehicleModel>, String?>((ref, status) async {
+  ref.watch(effectiveBuildingIdProvider);
   final repo = ref.watch(vehicleRepositoryProvider);
   return await repo.getAllVehicles(status: status);
 });
 
-/// Số lượng xe đang chờ BQL phê duyệt
+/// Số lượng xe đang chờ BQL phê duyệt (tổng hợp qua KPI RPC)
 final pendingVehiclesCountProvider = FutureProvider<int>((ref) async {
-  final repo = ref.watch(vehicleRepositoryProvider);
-  final pending = await repo.getAllVehicles(status: 'pending');
-  return pending.length;
+  try {
+    final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+    return kpis.pendingVehiclesCount;
+  } catch (_) {
+    return 0;
+  }
 });
 
 /// Số lượng xe máy đang hoạt động (pending hoặc approved) của căn hộ để kiểm tra hạn mức 2 xe máy

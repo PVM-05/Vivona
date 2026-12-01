@@ -37,7 +37,43 @@ class ManagementRepository {
       query = query.eq('role', role);
     }
 
-    final response = await query.order('created_at', ascending: false);
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 499);
+
+    return (response as List).map((e) => ResidentModel.fromJson(e)).toList();
+  }
+
+  /// Tải danh sách cư dân theo trang, hỗ trợ lọc tòa nhà phía server bằng inner join
+  Future<List<ResidentModel>> fetchResidentsPage({
+    String? role,
+    String? buildingId,
+    int page = 0,
+    int pageSize = 100,
+  }) async {
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+
+    var query = (effectiveBuildingId != null && effectiveBuildingId.isNotEmpty)
+        ? _client
+            .from('users')
+            .select('*, residents_apartments!inner(*, apartments!inner(*))')
+            .eq('residents_apartments.apartments.building_id', effectiveBuildingId)
+        : _client
+            .from('users')
+            .select('*, residents_apartments(*, apartments(*))');
+
+    if (role != null) {
+      query = query.eq('role', role);
+    }
+
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(from, to);
 
     return (response as List).map((e) => ResidentModel.fromJson(e)).toList();
   }
@@ -54,7 +90,33 @@ class ManagementRepository {
   }
 
   Future<List<ApartmentModel>> fetchApartments() async {
-    final response = await _client.from('apartments').select().order('code');
+    var query = _client.from('apartments').select();
+    if (_defaultBuildingId != null && _defaultBuildingId.isNotEmpty) {
+      query = query.eq('building_id', _defaultBuildingId);
+    }
+    final response = await query.order('code').range(0, 1999);
+
+    return (response as List).map((e) => ApartmentModel.fromJson(e)).toList();
+  }
+
+  /// Tải danh sách căn hộ theo trang, lọc trực tiếp theo tòa nhà
+  Future<List<ApartmentModel>> fetchApartmentsPage({
+    String? buildingId,
+    int page = 0,
+    int pageSize = 200,
+  }) async {
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+
+    var query = _client.from('apartments').select();
+    if (effectiveBuildingId != null && effectiveBuildingId.isNotEmpty) {
+      query = query.eq('building_id', effectiveBuildingId);
+    }
+    final response = await query.order('code').range(from, to);
 
     return (response as List).map((e) => ApartmentModel.fromJson(e)).toList();
   }
@@ -213,10 +275,47 @@ class ManagementRepository {
   // Invoices Management
 
   Future<List<InvoiceModel>> fetchInvoices() async {
-    final response = await _client
-        .from('invoices')
-        .select('*, apartments(*)')
-        .order('created_at', ascending: false);
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    var query = hasBuilding
+        ? _client
+            .from('invoices')
+            .select('*, apartments!inner(*)')
+            .eq('apartments.building_id', _defaultBuildingId)
+        : _client.from('invoices').select('*, apartments(*)');
+
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 299);
+
+    return (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
+  }
+
+  /// Tải hóa đơn theo trang, lọc tòa nhà trực tiếp phía server
+  Future<List<InvoiceModel>> fetchInvoicesPage({
+    String? buildingId,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+
+    final hasBuilding =
+        effectiveBuildingId != null && effectiveBuildingId.isNotEmpty;
+    final query = hasBuilding
+        ? _client
+            .from('invoices')
+            .select('*, apartments!inner(*)')
+            .eq('apartments.building_id', effectiveBuildingId)
+        : _client.from('invoices').select('*, apartments(*)');
+
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(from, to);
 
     return (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
   }
@@ -330,12 +429,50 @@ class ManagementRepository {
   }
 
   Future<List<IssueModel>> fetchIssues() async {
-    final response = await _client
-        .from('issue_reports')
-        .select(
-          '*, apartments(*), users!issue_reports_reporter_id_fkey(*), assigned_staff:users!issue_reports_assigned_staff_id_fkey(*), issue_images(image_url, image_role)',
-        )
-        .order('created_at', ascending: false);
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    final selectClause = hasBuilding
+        ? '*, apartments!inner(*), users!issue_reports_reporter_id_fkey(*), assigned_staff:users!issue_reports_assigned_staff_id_fkey(*), issue_images(image_url, image_role)'
+        : '*, apartments(*), users!issue_reports_reporter_id_fkey(*), assigned_staff:users!issue_reports_assigned_staff_id_fkey(*), issue_images(image_url, image_role)';
+
+    var query = _client.from('issue_reports').select(selectClause);
+    if (hasBuilding) {
+      query = query.eq('apartments.building_id', _defaultBuildingId);
+    }
+
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 299);
+
+    return (response as List).map((e) => IssueModel.fromJson(e)).toList();
+  }
+
+  /// Tải sự cố theo trang, hỗ trợ lọc tòa nhà phía server
+  Future<List<IssueModel>> fetchIssuesPage({
+    String? buildingId,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+    final hasBuilding =
+        effectiveBuildingId != null && effectiveBuildingId.isNotEmpty;
+    final selectClause = hasBuilding
+        ? '*, apartments!inner(*), users!issue_reports_reporter_id_fkey(*), assigned_staff:users!issue_reports_assigned_staff_id_fkey(*), issue_images(image_url, image_role)'
+        : '*, apartments(*), users!issue_reports_reporter_id_fkey(*), assigned_staff:users!issue_reports_assigned_staff_id_fkey(*), issue_images(image_url, image_role)';
+
+    var query = _client.from('issue_reports').select(selectClause);
+    if (hasBuilding) {
+      query = query.eq('apartments.building_id', effectiveBuildingId);
+    }
+
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(from, to);
 
     return (response as List).map((e) => IssueModel.fromJson(e)).toList();
   }
@@ -361,7 +498,8 @@ class ManagementRepository {
           .from('users')
           .select('id, full_name, role')
           .inFilter('role', ['technician', 'admin', 'management'])
-          .order('full_name', ascending: true);
+          .order('full_name', ascending: true)
+          .range(0, 199);
 
       return (response as List).map((u) {
         final role = u['role'] as String?;
@@ -496,12 +634,17 @@ class ManagementRepository {
   // ============================================================================
 
   Future<List<RoleDelegationModel>> fetchDelegations() async {
-    final response = await _client
+    var query = _client
         .from('role_delegations')
         .select(
           '*, delegator:delegator_id(full_name), delegate:delegate_id(full_name)',
-        )
-        .order('created_at', ascending: false);
+        );
+    if (_defaultBuildingId != null && _defaultBuildingId.isNotEmpty) {
+      query = query.eq('building_id', _defaultBuildingId);
+    }
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 99);
 
     return (response as List)
         .map((e) => RoleDelegationModel.fromJson(e))
@@ -606,7 +749,8 @@ class ManagementRepository {
     final response = await _client
         .from('issue_ratings')
         .select('*, users:user_id(full_name)')
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .range(0, 199);
 
     return (response as List).map((e) => IssueRatingModel.fromJson(e)).toList();
   }
@@ -904,7 +1048,8 @@ class ManagementRepository {
           .from('vehicles')
           .select()
           .eq('apartment_id', apartmentId)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .range(0, 49);
 
       return List<Map<String, dynamic>>.from(res as List);
     } catch (_) {
@@ -922,7 +1067,8 @@ class ManagementRepository {
           .from('invoices')
           .select('*, apartments(*)')
           .eq('apartment_id', apartmentId)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .range(0, 99);
 
       return (res as List).map((e) => InvoiceModel.fromJson(e)).toList();
     } catch (_) {
@@ -940,7 +1086,8 @@ class ManagementRepository {
           .from('amenity_bookings')
           .select('*, building_amenities(name)')
           .eq('booked_by', userId)
-          .order('booking_date', ascending: false);
+          .order('booking_date', ascending: false)
+          .range(0, 99);
 
       return List<Map<String, dynamic>>.from(res as List);
     } catch (_) {

@@ -4,29 +4,102 @@
 // tính trừ số tiền đã trả từng phần, đọc secret an toàn từ building_payment_secrets.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") || "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const VNPAY_CONFIG_TTL_MS = 60 * 1000;
+let cachedSupabase: SupabaseClient | null = null;
+let cachedSupabaseKey = "";
+const hmacKeyCache = new Map<string, CryptoKey>();
+const vnpayConfigCache = new Map<
+  string,
+  { tmnCode: string; vnpayActive: boolean; hashSecret: string; expiresAt: number }
+>();
+
+function getServiceSupabaseClient(url: string, serviceKey: string): SupabaseClient {
+  const key = `${url}:${serviceKey}`;
+  if (!cachedSupabase || cachedSupabaseKey !== key) {
+    cachedSupabase = createClient(url, serviceKey);
+    cachedSupabaseKey = key;
+  }
+  return cachedSupabase;
+}
+
 /**
- * Tính toán chữ ký HMAC-SHA512 theo chuẩn VNPay
+ * Tính toán chữ ký HMAC-SHA512 theo chuẩn VNPay (tái sử dụng CryptoKey)
  */
 async function computeHmacSha512(secret: string, data: string): Promise<string> {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(secret),
-    { name: "HMAC", hash: "SHA-512" },
-    false,
-    ["sign"]
-  );
+  let key = hmacKeyCache.get(secret);
+  if (!key) {
+    key = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(secret),
+      { name: "HMAC", hash: "SHA-512" },
+      false,
+      ["sign"]
+    );
+    if (hmacKeyCache.size >= 64) {
+      hmacKeyCache.clear();
+    }
+    hmacKeyCache.set(secret, key);
+  }
   const signature = await crypto.subtle.sign("HMAC", key, enc.encode(data));
   return Array.from(new Uint8Array(signature))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+async function getCachedVnpayBuildingConfig(
+  supabase: SupabaseClient,
+  buildingId: string
+): Promise<{ tmnCode: string; vnpayActive: boolean; hashSecret: string } | null> {
+  const cached = vnpayConfigCache.get(buildingId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached;
+  }
+
+  const [configRes, secretRes] = await Promise.all([
+    supabase
+      .from("building_payment_configs")
+      .select("vnpay_tmn_code, vnpay_is_active")
+      .eq("building_id", buildingId)
+      .eq("is_active", true)
+      .maybeSingle(),
+    supabase
+      .from("building_payment_secrets")
+      .select("vnpay_hash_secret")
+      .eq("building_id", buildingId)
+      .maybeSingle(),
+  ]);
+
+  const paymentConfig = configRes.data;
+  if (!paymentConfig || !paymentConfig.vnpay_is_active || !paymentConfig.vnpay_tmn_code) {
+    return null;
+  }
+
+  const hashSecret =
+    secretRes.data?.vnpay_hash_secret || Deno.env.get("VNPAY_HASH_SECRET") || "";
+  if (!hashSecret) {
+    return {
+      tmnCode: paymentConfig.vnpay_tmn_code,
+      vnpayActive: true,
+      hashSecret: "",
+    };
+  }
+
+  const entry = {
+    tmnCode: paymentConfig.vnpay_tmn_code as string,
+    vnpayActive: true,
+    hashSecret,
+    expiresAt: Date.now() + VNPAY_CONFIG_TTL_MS,
+  };
+  vnpayConfigCache.set(buildingId, entry);
+  return entry;
 }
 
 /**
@@ -80,10 +153,14 @@ serve(async (req: Request) => {
       });
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabase = getServiceSupabaseClient(supabaseUrl, supabaseServiceKey);
 
-    // 1. Xác thực người dùng qua JWT
-    const { data: userData, error: authError } = await supabase.auth.getUser(token);
+    // 1 & 2. Song song xác thực JWT và parse body JSON
+    const [authRes, body] = await Promise.all([
+      supabase.auth.getUser(token),
+      req.json().catch(() => ({})),
+    ]);
+    const { data: userData, error: authError } = authRes;
     if (authError || !userData?.user) {
       return new Response(JSON.stringify({ error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" }), {
         status: 401,
@@ -91,9 +168,6 @@ serve(async (req: Request) => {
       });
     }
     const userId = userData.user.id;
-
-    // 2. Parse request body
-    const body = await req.json().catch(() => ({}));
     const invoiceId = body.invoice_id as string | undefined;
     const bankCode = body.bank_code as string | undefined;
 
@@ -133,14 +207,21 @@ serve(async (req: Request) => {
       });
     }
 
-    // 4. Lấy building_id từ apartment
-    const { data: apartment } = await supabase
-      .from("apartments")
-      .select("building_id")
-      .eq("id", invoice.apartment_id)
-      .maybeSingle();
+    // 4 & 6. Song song truy vấn tòa nhà của căn hộ và giao dịch đã thanh toán
+    const [aptRes, paidTxnsRes] = await Promise.all([
+      supabase
+        .from("apartments")
+        .select("building_id")
+        .eq("id", invoice.apartment_id)
+        .maybeSingle(),
+      supabase
+        .from("payment_transactions")
+        .select("amount")
+        .eq("invoice_id", invoiceId)
+        .in("status", ["SUCCESS", "PARTIAL_PAID"]),
+    ]);
 
-    const buildingId = apartment?.building_id;
+    const buildingId = aptRes.data?.building_id;
     if (!buildingId) {
       return new Response(JSON.stringify({ error: "Căn hộ không gắn với tòa nhà hợp lệ" }), {
         status: 400,
@@ -148,14 +229,31 @@ serve(async (req: Request) => {
       });
     }
 
-    // 5. Kiểm tra phân quyền RBAC nghiêm ngặt theo đúng tòa nhà (Tenant-Scoped)
-    const { data: hasStaffAccess } = await supabase.rpc("has_building_role", {
-      p_building_id: buildingId,
-      p_required_roles: ["admin", "management", "manager", "owner", "accountant"],
-      p_user_id: userId,
-    });
+    const paidAmount = (paidTxnsRes.data || []).reduce(
+      (sum: number, tx: { amount?: number | string }) => sum + (Number(tx.amount) || 0),
+      0
+    );
+    const totalAmount = Number(invoice.total_amount) || 0;
+    const remainingAmount = Math.max(0, totalAmount - paidAmount);
 
-    const isStaffOrManagement = hasStaffAccess === true;
+    if (remainingAmount <= 0) {
+      return new Response(JSON.stringify({ error: "Hóa đơn này đã được thanh toán toàn bộ" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 5 & 7. Song song kiểm tra RBAC has_building_role và nạp cấu hình VNPay (đã cache 60s)
+    const [rbacRes, vnpayConfig] = await Promise.all([
+      supabase.rpc("has_building_role", {
+        p_building_id: buildingId,
+        p_required_roles: ["admin", "management", "manager", "owner", "accountant"],
+        p_user_id: userId,
+      }),
+      getCachedVnpayBuildingConfig(supabase, buildingId),
+    ]);
+
+    const isStaffOrManagement = rbacRes.data === true;
 
     if (!isStaffOrManagement) {
       // Nếu không phải nhân sự tài chính của chính tòa nhà này, bắt buộc phải là cư dân active thuộc căn hộ của hóa đơn
@@ -176,59 +274,22 @@ serve(async (req: Request) => {
       }
     }
 
-    // 6. Tính toán số tiền còn lại cần thanh toán (hỗ trợ thanh toán từng phần qua cả SUCCESS và PARTIAL_PAID)
-    const { data: paidTxns } = await supabase
-      .from("payment_transactions")
-      .select("amount")
-      .eq("invoice_id", invoiceId)
-      .in("status", ["SUCCESS", "PARTIAL_PAID"]);
-
-    const paidAmount = (paidTxns || []).reduce(
-      (sum: number, tx: { amount?: number | string }) => sum + (Number(tx.amount) || 0),
-      0
-    );
-    const totalAmount = Number(invoice.total_amount) || 0;
-    const remainingAmount = Math.max(0, totalAmount - paidAmount);
-
-    if (remainingAmount <= 0) {
-      return new Response(JSON.stringify({ error: "Hóa đơn này đã được thanh toán toàn bộ" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // 7. Lấy cấu hình VNPay (2 bước độc lập)
-    const { data: paymentConfig } = await supabase
-      .from("building_payment_configs")
-      .select("vnpay_tmn_code, vnpay_is_active")
-      .eq("building_id", buildingId)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (!paymentConfig || !paymentConfig.vnpay_is_active || !paymentConfig.vnpay_tmn_code) {
+    if (!vnpayConfig || !vnpayConfig.vnpayActive || !vnpayConfig.tmnCode) {
       return new Response(JSON.stringify({ error: "Tòa nhà hiện chưa kích hoạt cổng thanh toán trực tuyến VNPay" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    let hashSecret = Deno.env.get("VNPAY_HASH_SECRET") || "";
-    const { data: secretData } = await supabase
-      .from("building_payment_secrets")
-      .select("vnpay_hash_secret")
-      .eq("building_id", buildingId)
-      .maybeSingle();
-
-    if (secretData?.vnpay_hash_secret) {
-      hashSecret = secretData.vnpay_hash_secret;
-    }
-
+    const hashSecret = vnpayConfig.hashSecret;
     if (!hashSecret) {
       return new Response(JSON.stringify({ error: "Chưa cấu hình khóa bí mật VNPay cho tòa nhà" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const paymentConfig = { vnpay_tmn_code: vnpayConfig.tmnCode };
 
     // 8. Tạo các tham số VNPay 2.1.0
     const rawIp = req.headers.get("x-forwarded-for") || req.headers.get("cf-connecting-ip") || "127.0.0.1";

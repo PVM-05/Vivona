@@ -2,7 +2,7 @@
 ## (Staging Trước, Production Sau — Chuẩn Bị Ngày 21/11/2026)
 
 > **MÃ NGUỒN KIỂM CHỨNG:** Nhánh `main` (Cập nhật ngày 01/12/2026)  
-> **QUY MÔ MIGRATION:** 52 tệp migration chính thức chuẩn hóa timestamp 14 chữ số (`20261027010000` → `20261201010000`, đã dọn bỏ hoàn toàn `migrations_archive` cũ)  
+> **QUY MÔ MIGRATION:** 53 tệp migration chính thức chuẩn hóa timestamp 14 chữ số (`20261027010000` → `20261201020000`, đã dọn bỏ hoàn toàn `migrations_archive` cũ)  
 > **DỰ ÁN ĐÍCH (REMOTE):** `Ứng Dụng Quản Lý Chung Cư` (Project Ref: `vpgimjyyechhuofjghsb`) — Environment: `production`  
 > **MỤC ĐÍCH TÀI LIỆU:** Cung cấp quy trình vận hành tiêu chuẩn (SOP Runbook) cho Kỹ sư Vận hành / Agent Triển khai đưa toàn bộ các bản vá bảo mật đa cơ sở (Multi-Tenant RLS), chống nâng quyền, toàn vẹn thanh toán SePay/VNPay, lưu vết PDPL 2026 và 4 Edge Functions lên cơ sở dữ liệu thực tế an toàn 100%.
 
@@ -396,5 +396,20 @@ Xác nhận lại: Gọi `verify_activation_code` trên môi trường Productio
    - Tạo bộ 3 hàm tập hợp `InitPlan` (`get_user_accessible_staff_buildings`, `get_user_accessible_apartments`, `get_user_accessible_tenant_buildings`), vá 2 policy lỗi tham chiếu tổ chức trên `buildings` & `organizations`, gỡ bỏ 26 policy legacy `{public}` dư thừa, chuyển toàn bộ RLS sang `(SELECT auth.uid())` (`0` policy trần).
    - Vá lỗi `42P01 relation "public.user_buildings"` trên 3 RPC hóa đơn/nhắc nợ và viết lại 6 RPC hàng loạt/phát sóng sang dạng set-based.
    - Tinh gọn `supabase_realtime` từ 21 xuống 13 bảng đang lắng nghe thực tế (`handbook_provider` và `invoice_items_provider` đồng bộ ngắt 3 kênh stream dư thừa).
+
+---
+
+## 13. Nhật Ký Tối Ưu Tải Client, Phân Trang & Edge Caching — Đợt 3 (Migration #53 — 01/12/2026)
+
+1. **Database Migration (`20261201020000_building_dashboard_kpis_rpc.sql`) — Hoàn tất 53/53 migrations trên Production:**
+   - Triển khai RPC `public.get_building_dashboard_kpis(p_building_id uuid DEFAULT NULL)` kiểm tra RBAC đa tòa nhà (`is_super_admin()` / `get_user_accessible_staff_buildings()`), giới hạn thực thi cho `authenticated` & `service_role`, tính toàn bộ KPI căn hộ, cư dân, phản ánh, liên kết, phương tiện, chỉ số điện nước, tài chính kỳ hiện tại (múi giờ Việt Nam) và xu hướng 6 tháng ngay trên PostgreSQL.
+   - Gỡ bỏ `public.users` khỏi `supabase_realtime` publication (giảm từ 13 xuống còn 12 bảng phát CDC).
+2. **Client Data Layer & Realtime Debouncing:**
+   - Chuyển `dashboard_providers.dart`, `meter_reading_provider.dart` và `vehicle_provider.dart` sang `buildingDashboardKpisProvider` dùng 1 kênh `RealtimeChannel.onPostgresChanges` debounce 750ms thay cho 7+ full-table streams lồng nhau.
+   - Bổ sung lọc `building_id` phía server qua `apartments!inner(...)`, giới hạn `.range(...)` và `*Page` pagination cho `ManagementRepository`, `AccountingRepository`, `NotificationRepository`, `AmenityBookingRepository`, `MeterReadingRepository`, `FrontDeskRepository`, `VehicleRepository`, `EquipmentRepository`, `payment_provider.dart` và tách tìm kiếm `parking_provider.dart`.
+   - Ngăn rò rỉ dữ liệu liên tòa nhà trong `calculateAgingReportFallback` và `filterResidentsForBuilding`; gộp stream thông báo dùng chung qua `fcmTokenSyncProvider`; giữ vị trí cuộn phân trang cư dân bằng `refreshSilently()`.
+3. **Edge Functions Optimization & Deploy (`vpgimjyyechhuofjghsb`):**
+   - Tối ưu & deploy lại 4 Edge Functions (`send-fcm-notification` v2 JWT ON; `sepay-webhook` v4, `vnpay-ipn` v4, `create-vnpay-url` v6 JWT OFF) với cache `SupabaseClient`, cache Google OAuth2 token 50 phút, cache HMAC/RSA `CryptoKey`, cache cấu hình VNPay 60s, `Promise.all` và `AbortSignal.timeout`.
+
 
 

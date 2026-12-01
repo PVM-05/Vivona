@@ -3,12 +3,33 @@
 // Bảo mật: Thẩm định nghiêm ngặt API Key (Fail-Closed) trước khi chuyển tiếp vào RPC PostgreSQL.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") || "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-sepay-key",
 };
+
+const RPC_TIMEOUT_MS = 10000;
+let cachedSupabase: SupabaseClient | null = null;
+let cachedSupabaseKey = "";
+
+function getServiceSupabaseClient(url: string, serviceKey: string): SupabaseClient {
+  const key = `${url}:${serviceKey}`;
+  if (!cachedSupabase || cachedSupabaseKey !== key) {
+    cachedSupabase = createClient(url, serviceKey, {
+      global: {
+        fetch: (input, init) =>
+          fetch(input, {
+            ...init,
+            signal: init?.signal ?? AbortSignal.timeout(RPC_TIMEOUT_MS),
+          }),
+      },
+    });
+    cachedSupabaseKey = key;
+  }
+  return cachedSupabase;
+}
 
 function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -103,7 +124,7 @@ serve(async (req: Request) => {
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabase = getServiceSupabaseClient(supabaseUrl, supabaseServiceKey);
 
     // 4. Gọi RPC `process_sepay_webhook` với p_api_key bắt buộc để thẩm định đối chiếu trong DB
     const { data, error } = await supabase.rpc("process_sepay_webhook", {

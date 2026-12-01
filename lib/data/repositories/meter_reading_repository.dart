@@ -6,8 +6,9 @@ import '../models/building_utility_rate_model.dart';
 
 class MeterReadingRepository {
   final SupabaseClient _client;
+  final String? _defaultBuildingId;
 
-  MeterReadingRepository([SupabaseClient? client])
+  MeterReadingRepository([SupabaseClient? client, this._defaultBuildingId])
       : _client = client ?? SupabaseConfig.client;
 
   /// Phân tích và phát hiện bất thường từ RPC PostgreSQL
@@ -117,7 +118,8 @@ class MeterReadingRepository {
         .from('meter_reading_submissions')
         .select('*, apartments(code), users:users!meter_reading_submissions_submitted_by_fkey(full_name)')
         .eq('apartment_id', apartmentId)
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .range(0, 59);
 
     return (response as List)
         .map((json) => MeterReadingSubmissionModel.fromJson(json))
@@ -129,9 +131,18 @@ class MeterReadingRepository {
     String? status,
     bool? isAnomaly,
   }) async {
-    var query = _client
-        .from('meter_reading_submissions')
-        .select('*, apartments(code), users:users!meter_reading_submissions_submitted_by_fkey(full_name)');
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    var query = hasBuilding
+        ? _client
+            .from('meter_reading_submissions')
+            .select(
+              '*, apartments!inner(code, building_id), users:users!meter_reading_submissions_submitted_by_fkey(full_name)',
+            )
+            .eq('apartments.building_id', _defaultBuildingId)
+        : _client.from('meter_reading_submissions').select(
+              '*, apartments(code), users:users!meter_reading_submissions_submitted_by_fkey(full_name)',
+            );
 
     if (status != null && status.isNotEmpty) {
       query = query.eq('status', status);
@@ -141,7 +152,54 @@ class MeterReadingRepository {
       query = query.eq('is_anomaly', isAnomaly);
     }
 
-    final response = await query.order('created_at', ascending: false);
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 299);
+
+    return (response as List)
+        .map((json) => MeterReadingSubmissionModel.fromJson(json))
+        .toList();
+  }
+
+  /// Tải danh sách chỉ số điện nước theo trang (lọc tòa nhà phía server)
+  Future<List<MeterReadingSubmissionModel>> getAllSubmissionsPage({
+    String? buildingId,
+    String? status,
+    bool? isAnomaly,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+    final hasBuilding =
+        effectiveBuildingId != null && effectiveBuildingId.isNotEmpty;
+
+    var query = hasBuilding
+        ? _client
+            .from('meter_reading_submissions')
+            .select(
+              '*, apartments!inner(code, building_id), users:users!meter_reading_submissions_submitted_by_fkey(full_name)',
+            )
+            .eq('apartments.building_id', effectiveBuildingId)
+        : _client.from('meter_reading_submissions').select(
+              '*, apartments(code), users:users!meter_reading_submissions_submitted_by_fkey(full_name)',
+            );
+
+    if (status != null && status.isNotEmpty) {
+      query = query.eq('status', status);
+    }
+
+    if (isAnomaly != null) {
+      query = query.eq('is_anomaly', isAnomaly);
+    }
+
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(from, to);
 
     return (response as List)
         .map((json) => MeterReadingSubmissionModel.fromJson(json))

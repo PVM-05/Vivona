@@ -41,24 +41,33 @@ final parkingFilterProvider = StateProvider<ParkingFilter>((ref) {
   return const ParkingFilter();
 });
 
-/// Provider danh sách ô đỗ tầng hầm theo bộ lọc
-final parkingSlotsProvider = FutureProvider<List<ParkingSlotModel>>((ref) async {
+final _serverParkingSlotsProvider = FutureProvider<List<ParkingSlotModel>>((ref) async {
   final repo = ref.watch(parkingRepositoryProvider);
-  final filter = ref.watch(parkingFilterProvider);
+  final serverFilter = ref.watch(
+    parkingFilterProvider.select((f) => (zone: f.zone, type: f.type, status: f.status)),
+  );
   final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
 
-  final slots = await repo.fetchSlots(
+  return repo.fetchSlots(
     buildingId: effectiveBuildingId,
-    zone: filter.zone,
-    slotType: filter.type,
-    status: filter.status,
+    zone: serverFilter.zone,
+    slotType: serverFilter.type,
+    status: serverFilter.status,
+  );
+});
+
+/// Provider danh sách ô đỗ tầng hầm theo bộ lọc (tách tìm kiếm client khỏi query server)
+final parkingSlotsProvider = FutureProvider<List<ParkingSlotModel>>((ref) async {
+  final slots = await ref.watch(_serverParkingSlotsProvider.future);
+  final searchQuery = ref.watch(
+    parkingFilterProvider.select((f) => f.searchQuery),
   );
 
-  if (filter.searchQuery.trim().isEmpty) {
+  if (searchQuery.trim().isEmpty) {
     return slots;
   }
 
-  final query = filter.searchQuery.trim().toLowerCase();
+  final query = searchQuery.trim().toLowerCase();
   return slots.where((s) {
     final slotMatch = s.slotNumber.toLowerCase().contains(query);
     final plateMatch = (s.licensePlate ?? '').toLowerCase().contains(query);

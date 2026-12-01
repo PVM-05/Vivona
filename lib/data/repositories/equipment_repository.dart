@@ -102,17 +102,27 @@ class EquipmentRepository {
       query = query.eq('status', status);
     }
 
-    final res = await query.order('scheduled_start', ascending: false);
-    var list = (res as List)
+    final res = await query
+        .order('scheduled_start', ascending: false)
+        .range(0, 199);
+    final rawList = (res as List);
+    var list = rawList
         .map((e) => EquipmentMaintenanceTaskModel.fromJson(e as Map<String, dynamic>))
         .toList();
 
-    // Lọc theo tòa nhà nếu cần
+    // Lọc theo tòa nhà với tra cứu O(1) qua Map thay vì quét O(N^2)
     if (building != null && building != 'Tất cả' && building.isNotEmpty) {
+      final buildingByTaskId = <String, String?>{};
+      for (final row in rawList) {
+        if (row is Map && row['id'] != null) {
+          final eq = row['building_equipments'];
+          buildingByTaskId[row['id'].toString()] =
+              eq is Map ? eq['building']?.toString() : null;
+        }
+      }
       list = list.where((t) {
-        final eqBuilding = (t.equipmentCode != null)
-            ? (res.firstWhere((e) => e['id'] == t.id)['building_equipments']?['building'] as String?)
-            : null;
+        final eqBuilding =
+            (t.equipmentCode != null) ? buildingByTaskId[t.id] : null;
         return eqBuilding == building || eqBuilding == 'Toàn khu';
       }).toList();
     }
@@ -180,9 +190,11 @@ class EquipmentRepository {
           )
         ''')
         .eq('status', 'in_progress')
-        .eq('affects_service', true);
+        .eq('affects_service', true)
+        .range(0, 199);
 
-    final list = (res as List)
+    final rawList = (res as List);
+    final list = rawList
         .map((e) => EquipmentMaintenanceTaskModel.fromJson(e as Map<String, dynamic>))
         .toList();
 
@@ -190,9 +202,17 @@ class EquipmentRepository {
       return list;
     }
 
+    final buildingByTaskId = <String, String>{};
+    for (final row in rawList) {
+      if (row is Map && row['id'] != null) {
+        final eqData = row['building_equipments'];
+        buildingByTaskId[row['id'].toString()] =
+            (eqData is Map ? eqData['building']?.toString() : null) ?? 'Toàn khu';
+      }
+    }
+
     return list.where((t) {
-      final eqData = res.firstWhere((e) => e['id'] == t.id)['building_equipments'];
-      final bld = eqData?['building'] as String? ?? 'Toàn khu';
+      final bld = buildingByTaskId[t.id] ?? 'Toàn khu';
       return bld == building || bld == 'Toàn khu';
     }).toList();
   }

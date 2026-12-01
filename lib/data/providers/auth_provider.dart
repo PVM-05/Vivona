@@ -4,9 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/router/app_router.dart';
 import '../../core/services/push_notification_service.dart';
 import '../../core/security/mfa_service.dart';
+import '../../core/supabase_config.dart';
 import '../../core/sync/sync_providers.dart';
+import '../models/notification_model.dart';
 import '../models/user_model.dart';
 import '../repositories/auth_repository.dart';
+import 'notification_provider.dart';
 
 /// Provider tự động kích hoạt đồng bộ hóa FCM Device Token và Realtime Notification Dispatcher khi người dùng đăng nhập
 final fcmTokenSyncProvider = Provider<void>((ref) {
@@ -20,7 +23,21 @@ final fcmTokenSyncProvider = Provider<void>((ref) {
       userRole: user.role,
       onSelectNotificationRoute: navigateToRoute,
     );
-    pushService.startRealtimeNotificationListener(userId: user.id);
+    if (SupabaseConfig.isReady) {
+      pushService.stopRealtimeNotificationListener();
+      pushService.resetSessionStartTime();
+      ref.listen<AsyncValue<List<NotificationModel>>>(
+        notificationsStreamProvider,
+        (_, next) {
+          final notifications = next.valueOrNull;
+          if (notifications != null) {
+            pushService.handleRealtimeNotifications(notifications);
+          }
+        },
+      );
+    } else {
+      pushService.startRealtimeNotificationListener(userId: user.id);
+    }
   } else {
     pushService.setCurrentUserRole(null);
     pushService.stopRealtimeNotificationListener();

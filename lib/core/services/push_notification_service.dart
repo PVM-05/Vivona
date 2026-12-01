@@ -61,37 +61,45 @@ class PushNotificationService {
   Set<String> get seenNotificationIds => Set.unmodifiable(_seenNotificationIds);
 
   /// Bắt đầu lắng nghe stream thông báo thời gian thực từ Supabase Realtime
+  void resetSessionStartTime() {
+    _sessionStartTime = DateTime.now();
+  }
+
+  /// Xử lý danh sách thông báo mới từ stream dùng chung ([notificationsStreamProvider]),
+  /// tránh mở kết nối WebSocket trùng lặp.
+  void handleRealtimeNotifications(List<NotificationModel> notifications) {
+    for (final notif in notifications) {
+      if (!notif.isRead && !_seenNotificationIds.contains(notif.id)) {
+        _seenNotificationIds.add(notif.id);
+        // CHỈ hiển thị thông báo heads-up nếu thông báo phát sinh sau thời điểm mở ứng dụng
+        // Tránh bắn chuông hàng loạt cho các thông báo cũ khi người dùng mở app
+        if (notif.createdAt.isAfter(_sessionStartTime)) {
+          showSystemNotification(
+            id: notif.id.hashCode,
+            title: notif.title,
+            body: notif.body,
+            payload: {
+              'id': notif.id,
+              'type': notif.type,
+              'apartment_id': notif.apartmentId,
+            },
+          );
+        }
+      } else {
+        _seenNotificationIds.add(notif.id);
+      }
+    }
+  }
+
   void startRealtimeNotificationListener({
     required String userId,
     String? buildingId,
   }) {
-    _sessionStartTime = DateTime.now();
+    resetSessionStartTime();
     _realtimeNotifSub?.cancel();
     _realtimeNotifSub = _notificationRepo
         .streamUserNotifications(userId, buildingId: buildingId)
-        .listen((notifications) {
-      for (final notif in notifications) {
-        if (!notif.isRead && !_seenNotificationIds.contains(notif.id)) {
-          _seenNotificationIds.add(notif.id);
-          // CHỈ hiển thị thông báo heads-up nếu thông báo phát sinh sau thời điểm mở ứng dụng
-          // Tránh bắn chuông hàng loạt cho các thông báo cũ khi người dùng mở app
-          if (notif.createdAt.isAfter(_sessionStartTime)) {
-            showSystemNotification(
-              id: notif.id.hashCode,
-              title: notif.title,
-              body: notif.body,
-              payload: {
-                'id': notif.id,
-                'type': notif.type,
-                'apartment_id': notif.apartmentId,
-              },
-            );
-          }
-        } else {
-          _seenNotificationIds.add(notif.id);
-        }
-      }
-    });
+        .listen(handleRealtimeNotifications);
   }
 
   /// Hủy lắng nghe realtime khi đăng xuất và dọn dẹp bộ nhớ

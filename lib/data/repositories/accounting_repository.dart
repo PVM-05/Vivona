@@ -51,7 +51,35 @@ class AccountingRepository {
         query = query.eq('period', period);
       }
 
-      final response = await query.order('created_at', ascending: false);
+      final response = await query
+          .order('created_at', ascending: false)
+          .range(0, 199);
+      return parseLedgerEntries(response as List<dynamic>);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<List<ApartmentLedgerEntryModel>> fetchLedgerEntriesPage({
+    required String apartmentId,
+    String? period,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final client = _client;
+    if (client == null) return [];
+
+    try {
+      final from = page * pageSize;
+      final to = from + pageSize - 1;
+      var query = client.from('apartment_ledger_entries').select();
+      query = query.eq('apartment_id', apartmentId);
+      if (period != null && period.isNotEmpty) {
+        query = query.eq('period', period);
+      }
+      final response = await query
+          .order('created_at', ascending: false)
+          .range(from, to);
       return parseLedgerEntries(response as List<dynamic>);
     } catch (_) {
       return [];
@@ -92,7 +120,37 @@ class AccountingRepository {
         query = query.eq('apartment_id', apartmentId);
       }
 
-      final response = await query.order('created_at', ascending: false);
+      final response = await query
+          .order('created_at', ascending: false)
+          .range(0, 199);
+      return parseCreditNotes(response as List<dynamic>);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<List<CreditNoteModel>> fetchCreditNotesPage({
+    required String buildingId,
+    String? apartmentId,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final client = _client;
+    if (client == null) return [];
+
+    try {
+      final from = page * pageSize;
+      final to = from + pageSize - 1;
+      var query = client.from('credit_notes').select();
+      if (buildingId.isNotEmpty) {
+        query = query.eq('building_id', buildingId);
+      }
+      if (apartmentId != null && apartmentId.isNotEmpty) {
+        query = query.eq('apartment_id', apartmentId);
+      }
+      final response = await query
+          .order('created_at', ascending: false)
+          .range(from, to);
       return parseCreditNotes(response as List<dynamic>);
     } catch (_) {
       return [];
@@ -108,7 +166,8 @@ class AccountingRepository {
           .from('accounting_periods')
           .select()
           .eq('building_id', buildingId)
-          .order('period', ascending: false);
+          .order('period', ascending: false)
+          .range(0, 119);
 
       return parseAccountingPeriods(response as List<dynamic>);
     } catch (_) {
@@ -256,11 +315,17 @@ class AccountingRepository {
     // Fallback: Lấy hóa đơn từ client query hoặc trả về báo cáo tính toán cục bộ
     try {
       if (client != null) {
-        var query = client.from('invoices').select('*, apartments(code, building_id)');
+        final hasBuildingFilter = buildingId != null && buildingId.isNotEmpty;
+        var query = hasBuildingFilter
+            ? client
+                .from('invoices')
+                .select('*, apartments!inner(code, building_id)')
+                .eq('apartments.building_id', buildingId)
+            : client.from('invoices').select('*, apartments(code, building_id)');
         if (period != null && period.isNotEmpty) {
           query = query.eq('period', period);
         }
-        final list = await query;
+        final list = await query.range(0, 999);
         return calculateAgingReportFallback(
           invoices: list.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
           filterBuildingId: buildingId,
@@ -276,6 +341,17 @@ class AccountingRepository {
     );
   }
 
+  static String? _extractInvoiceBuildingId(Map<String, dynamic> inv) {
+    final direct = inv['building_id']?.toString();
+    if (direct != null && direct.isNotEmpty) return direct;
+    final apt = inv['apartments'];
+    if (apt is Map) {
+      final nested = apt['building_id']?.toString();
+      if (nested != null && nested.isNotEmpty) return nested;
+    }
+    return null;
+  }
+
   /// Thuật toán tính toán Báo Cáo Tuổi Nợ và Dòng Tiền Offline Fallback
   FinancialAgingReportModel calculateAgingReportFallback({
     required List<Map<String, dynamic>> invoices,
@@ -283,9 +359,17 @@ class AccountingRepository {
     String? filterPeriod,
   }) {
     final now = DateTime.now();
+    final hasAnyBuildingMetadata = invoices.any(
+      (inv) => (_extractInvoiceBuildingId(inv) ?? '').isNotEmpty,
+    );
 
     var filtered = invoices.where((inv) {
       if (inv['status'] == 'cancelled') return false;
+      if (filterBuildingId != null &&
+          filterBuildingId.isNotEmpty &&
+          hasAnyBuildingMetadata) {
+        if (_extractInvoiceBuildingId(inv) != filterBuildingId) return false;
+      }
       if (filterPeriod != null && filterPeriod.isNotEmpty) {
         if (inv['period']?.toString() != filterPeriod) return false;
       }

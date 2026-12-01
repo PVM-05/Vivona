@@ -8,8 +8,9 @@ import '../models/amenity_maintenance_model.dart';
 
 class AmenityBookingRepository {
   final SupabaseClient _client;
+  final String? _defaultBuildingId;
 
-  AmenityBookingRepository([SupabaseClient? client])
+  AmenityBookingRepository([SupabaseClient? client, this._defaultBuildingId])
       : _client = client ?? SupabaseConfig.client;
 
   String _formatDate(DateTime date) {
@@ -41,7 +42,8 @@ class AmenityBookingRepository {
         .select('*, building_amenities(name), apartments(code), users(full_name), payment_transactions(*)')
         .eq('booked_by', userId)
         .order('booking_date', ascending: false)
-        .order('time_slot', ascending: false);
+        .order('time_slot', ascending: false)
+        .range(0, 99);
 
     return (response as List)
         .map((json) => AmenityBookingModel.fromJson(json))
@@ -196,11 +198,59 @@ class AmenityBookingRepository {
 
   /// Lấy danh sách tất cả các lượt đặt chỗ (cho Ban quản lý theo dõi)
   Future<List<AmenityBookingModel>> getAllBookings() async {
-    final response = await _client
-        .from('amenity_bookings')
-        .select('*, building_amenities(name), apartments(code), users(full_name), payment_transactions(*)')
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    var query = hasBuilding
+        ? _client
+            .from('amenity_bookings')
+            .select(
+              '*, building_amenities(name), apartments!inner(code, building_id), users(full_name), payment_transactions(*)',
+            )
+            .eq('apartments.building_id', _defaultBuildingId)
+        : _client.from('amenity_bookings').select(
+              '*, building_amenities(name), apartments(code), users(full_name), payment_transactions(*)',
+            );
+
+    final response = await query
         .order('booking_date', ascending: false)
-        .order('time_slot', ascending: false);
+        .order('time_slot', ascending: false)
+        .range(0, 199);
+
+    return (response as List)
+        .map((json) => AmenityBookingModel.fromJson(json))
+        .toList();
+  }
+
+  /// Tải danh sách đặt chỗ tiện ích theo trang (lọc tòa nhà phía server)
+  Future<List<AmenityBookingModel>> getAllBookingsPage({
+    String? buildingId,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+    final hasBuilding =
+        effectiveBuildingId != null && effectiveBuildingId.isNotEmpty;
+
+    var query = hasBuilding
+        ? _client
+            .from('amenity_bookings')
+            .select(
+              '*, building_amenities(name), apartments!inner(code, building_id), users(full_name), payment_transactions(*)',
+            )
+            .eq('apartments.building_id', effectiveBuildingId)
+        : _client.from('amenity_bookings').select(
+              '*, building_amenities(name), apartments(code), users(full_name), payment_transactions(*)',
+            );
+
+    final response = await query
+        .order('booking_date', ascending: false)
+        .order('time_slot', ascending: false)
+        .range(from, to);
 
     return (response as List)
         .map((json) => AmenityBookingModel.fromJson(json))
@@ -308,12 +358,24 @@ class AmenityBookingRepository {
 
   /// Lấy danh sách các ca tiệc / sử dụng có cọc cần nghiệm thu hiện trường
   Future<List<AmenityBookingModel>> getBookingsPendingInspection() async {
-    final response = await _client
-        .from('amenity_bookings')
-        .select('*, building_amenities(name), apartments(code), users(full_name), payment_transactions(*)')
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    var query = hasBuilding
+        ? _client
+            .from('amenity_bookings')
+            .select(
+              '*, building_amenities(name), apartments!inner(code, building_id), users(full_name), payment_transactions(*)',
+            )
+            .eq('apartments.building_id', _defaultBuildingId)
+        : _client.from('amenity_bookings').select(
+              '*, building_amenities(name), apartments(code), users(full_name), payment_transactions(*)',
+            );
+
+    final response = await query
         .gt('deposit_amount', 0)
         .inFilter('deposit_status', ['received', 'pending'])
-        .order('booking_date', ascending: false);
+        .order('booking_date', ascending: false)
+        .range(0, 199);
 
     return (response as List)
         .map((json) => AmenityBookingModel.fromJson(json))

@@ -6,8 +6,9 @@ import '../models/vehicle_model.dart';
 
 class VehicleRepository {
   final SupabaseClient _client;
+  final String? _defaultBuildingId;
 
-  VehicleRepository([SupabaseClient? client])
+  VehicleRepository([SupabaseClient? client, this._defaultBuildingId])
       : _client = client ?? SupabaseConfig.client;
 
   /// Tải ảnh Giấy đăng ký xe (Cà vẹt) lên Supabase Storage bucket vehicle-docs
@@ -177,11 +178,20 @@ class VehicleRepository {
 
   /// Lấy toàn bộ danh sách phương tiện (Dành cho Ban Quản Lý)
   Future<List<VehicleModel>> getAllVehicles({String? status}) async {
-    var query = _client.from('vehicles').select();
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    var query = hasBuilding
+        ? _client
+            .from('vehicles')
+            .select('*, apartments!inner(building_id)')
+            .eq('apartments.building_id', _defaultBuildingId)
+        : _client.from('vehicles').select();
     if (status != null) {
       query = query.eq('status', status);
     }
-    final response = await query.order('created_at', ascending: false);
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 299);
     return (response as List).map((json) => VehicleModel.fromJson(json)).toList();
   }
 
@@ -308,6 +318,38 @@ class VehicleRepository {
     if (resMap['success'] != true) {
       throw Exception(resMap['message'] ?? 'Không thể hủy phương tiện.');
     }
+  }
+}
+
+/// Extension phân trang cho [VehicleRepository] (giữ nguyên tương thích với các mock `implements VehicleRepository`).
+extension VehicleRepositoryPagination on VehicleRepository {
+  Future<List<VehicleModel>> getAllVehiclesPage({
+    String? status,
+    String? buildingId,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    final from = page * pageSize;
+    final to = from + pageSize - 1;
+    final hasBuilding =
+        effectiveBuildingId != null && effectiveBuildingId.isNotEmpty;
+    var query = hasBuilding
+        ? _client
+            .from('vehicles')
+            .select('*, apartments!inner(building_id)')
+            .eq('apartments.building_id', effectiveBuildingId)
+        : _client.from('vehicles').select();
+    if (status != null && status.isNotEmpty) {
+      query = query.eq('status', status);
+    }
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(from, to);
+    return (response as List).map((json) => VehicleModel.fromJson(json)).toList();
   }
 }
 

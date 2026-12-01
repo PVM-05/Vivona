@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/models/paginated_list.dart';
@@ -107,13 +108,64 @@ class ResidentInvoicePaginatedNotifier extends StateNotifier<AsyncValue<Paginate
       state = AsyncValue.data(current.copyWith(isLoadingMore: false));
     }
   }
+
+  /// Làm mới âm thầm khi có sự kiện Realtime mà không reset trạng thái loading hay mất vị trí cuộn
+  Future<void> refreshSilently() async {
+    final current = state.valueOrNull;
+    if (current == null) {
+      return fetchInitial();
+    }
+    final fetchCount = current.items.length > _pageSize
+        ? current.items.length
+        : _pageSize;
+    try {
+      var query = SupabaseConfig.client
+          .from('invoices')
+          .select('*, apartments(*)');
+      if (_apartmentId != null && _apartmentId.isNotEmpty) {
+        query = query.eq('apartment_id', _apartmentId);
+      }
+      final response = await query
+          .order('created_at', ascending: false)
+          .range(0, fetchCount - 1);
+      final items = (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
+      final effectivePage = (items.length / _pageSize).ceil();
+      state = AsyncValue.data(
+        current.copyWith(
+          items: items,
+          page: effectivePage < 1 ? 1 : effectivePage,
+          hasMore: items.length >= fetchCount,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (_) {
+      // Giữ nguyên dữ liệu đang hiển thị nếu làm mới nền gặp lỗi mạng tạm thời
+    }
+  }
 }
 
 final residentInvoicePaginatedProvider = StateNotifierProvider.autoDispose<
     ResidentInvoicePaginatedNotifier, AsyncValue<PaginatedList<InvoiceModel>>>((ref) {
-  ref.watch(_invoicesStreamProvider);
   final selectedAptId = ref.watch(selectedApartmentIdProvider);
-  return ResidentInvoicePaginatedNotifier(apartmentId: selectedAptId);
+  final notifier = ResidentInvoicePaginatedNotifier(apartmentId: selectedAptId);
+  Timer? cooldownTimer;
+  var pendingTrailingRefresh = false;
+  ref.listen(_invoicesStreamProvider, (previous, next) {
+    if (!next.hasValue) return;
+    if (cooldownTimer == null || !cooldownTimer!.isActive) {
+      notifier.refreshSilently();
+      cooldownTimer = Timer(const Duration(milliseconds: 500), () {
+        if (pendingTrailingRefresh) {
+          pendingTrailingRefresh = false;
+          notifier.refreshSilently();
+        }
+      });
+    } else {
+      pendingTrailingRefresh = true;
+    }
+  });
+  ref.onDispose(() => cooldownTimer?.cancel());
+  return notifier;
 });
 
 /// Giữ nguyên tương thích ngược 100% cho các màn hình và test hiện có
@@ -143,7 +195,8 @@ final residentUnpaidInvoicesProvider = FutureProvider<List<InvoiceModel>>((ref) 
         'pending_confirmation',
         'under_review',
       ])
-      .order('due_date', ascending: true);
+      .order('due_date', ascending: true)
+      .range(0, 99);
 
   return (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
 });

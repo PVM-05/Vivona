@@ -4,11 +4,12 @@ import '../models/meter_reading_submission_model.dart';
 import '../models/building_utility_rate_model.dart';
 import '../repositories/meter_reading_repository.dart';
 import 'building_provider.dart';
-import 'management_provider.dart';
+import 'dashboard_providers.dart';
 import 'vehicle_provider.dart';
 
 final meterReadingRepositoryProvider = Provider<MeterReadingRepository>((ref) {
-  return MeterReadingRepository();
+  final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
+  return MeterReadingRepository(null, effectiveBuildingId);
 });
 
 /// Danh sách biểu giá điện nước tòa nhà
@@ -36,53 +37,35 @@ final residentMeterReadingsProvider = FutureProvider<List<MeterReadingSubmission
   return await repo.getMySubmissions(aptId);
 });
 
-/// Danh sách toàn bộ các lượt gửi chỉ số cho Ban Quản Lý (lọc theo trạng thái & tòa nhà)
+/// Danh sách toàn bộ các lượt gửi chỉ số cho Ban Quản Lý (lọc theo trạng thái & tòa nhà phía server)
 final allMeterReadingsProvider = FutureProvider.family<List<MeterReadingSubmissionModel>, String?>((ref, status) async {
+  ref.watch(effectiveBuildingIdProvider);
   final repo = ref.watch(meterReadingRepositoryProvider);
-  final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
-  final list = await repo.getAllSubmissions(status: status);
-  if (effectiveBuildingId == null || effectiveBuildingId.isEmpty) return list;
-  final apts = await ref.watch(apartmentsProvider.future);
-  final allowedAptIds = apts.map((a) => a.id).toSet();
-  return list.where((s) => allowedAptIds.contains(s.apartmentId)).toList();
+  return await repo.getAllSubmissions(status: status);
 });
 
 /// Danh sách các lượt gửi chỉ số bị gắn cờ bất thường (cho BQL kiểm tra kỹ thuật)
 final anomalyMeterReadingsProvider = FutureProvider<List<MeterReadingSubmissionModel>>((ref) async {
+  ref.watch(effectiveBuildingIdProvider);
   final repo = ref.watch(meterReadingRepositoryProvider);
-  final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
-  final list = await repo.getAllSubmissions(isAnomaly: true);
-  if (effectiveBuildingId == null || effectiveBuildingId.isEmpty) return list;
-  final apts = await ref.watch(apartmentsProvider.future);
-  final allowedAptIds = apts.map((a) => a.id).toSet();
-  return list.where((s) => allowedAptIds.contains(s.apartmentId)).toList();
+  return await repo.getAllSubmissions(isAnomaly: true);
 });
 
-/// Số lượng chỉ số đang chờ BQL duyệt
+/// Số lượng chỉ số đang chờ BQL duyệt (tổng hợp qua KPI RPC thay vì tải toàn bảng)
 final pendingMeterReadingsCountProvider = FutureProvider<int>((ref) async {
   try {
-    final repo = ref.watch(meterReadingRepositoryProvider);
-    final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
-    final list = await repo.getAllSubmissions(status: 'pending');
-    if (effectiveBuildingId == null || effectiveBuildingId.isEmpty) return list.length;
-    final apts = await ref.watch(apartmentsProvider.future);
-    final allowedAptIds = apts.map((a) => a.id).toSet();
-    return list.where((s) => allowedAptIds.contains(s.apartmentId)).length;
+    final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+    return kpis.pendingMeterReadingsCount;
   } catch (_) {
     return 0;
   }
 });
 
-/// Số lượng chỉ số có cờ bất thường đang chờ duyệt
+/// Số lượng chỉ số có cờ bất thường đang chờ duyệt (tổng hợp qua KPI RPC)
 final pendingAnomalyCountProvider = FutureProvider<int>((ref) async {
   try {
-    final repo = ref.watch(meterReadingRepositoryProvider);
-    final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
-    final list = await repo.getAllSubmissions(status: 'pending', isAnomaly: true);
-    if (effectiveBuildingId == null || effectiveBuildingId.isEmpty) return list.length;
-    final apts = await ref.watch(apartmentsProvider.future);
-    final allowedAptIds = apts.map((a) => a.id).toSet();
-    return list.where((s) => allowedAptIds.contains(s.apartmentId)).length;
+    final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+    return kpis.pendingAnomalyReadingsCount;
   } catch (_) {
     return 0;
   }

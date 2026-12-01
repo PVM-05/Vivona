@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase_config.dart';
 import '../models/building_payment_config_model.dart';
 import '../models/payment_transaction_model.dart';
@@ -69,14 +71,54 @@ final _paymentTransactionsStreamProvider = StreamProvider<List<Map<String, dynam
     return const Stream.empty();
   }
   if (authUser != null && authUser.isManagement) {
-    return SupabaseConfig.client
-        .from('payment_transactions')
-        .stream(primaryKey: ['id']);
+    final controller = StreamController<List<Map<String, dynamic>>>();
+    Timer? debounceTimer;
+    RealtimeChannel? channel;
+    var isDisposed = false;
+
+    controller.add(const []);
+
+    try {
+      channel = SupabaseConfig.client
+          .channel('mgmt_payment_txns')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'payment_transactions',
+            callback: (_) {
+              if (isDisposed) return;
+              debounceTimer?.cancel();
+              debounceTimer = Timer(const Duration(milliseconds: 750), () {
+                if (!isDisposed && !controller.isClosed) {
+                  controller.add([
+                    {'updated_at': DateTime.now().toIso8601String()},
+                  ]);
+                }
+              });
+            },
+          )
+          .subscribe();
+    } catch (_) {}
+
+    ref.onDispose(() {
+      isDisposed = true;
+      debounceTimer?.cancel();
+      if (channel != null) {
+        try {
+          SupabaseConfig.client.removeChannel(channel);
+        } catch (_) {}
+      }
+      controller.close();
+    });
+
+    return controller.stream;
   }
   return SupabaseConfig.client
       .from('payment_transactions')
       .stream(primaryKey: ['id'])
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .order('created_at', ascending: false)
+      .limit(100);
 });
 
 /// Provider tải danh sách lịch sử giao dịch (Hóa đơn & Dịch vụ gom chung, lọc theo ngữ cảnh căn hộ / tòa nhà)
@@ -93,29 +135,29 @@ final paymentTransactionsProvider = FutureProvider<List<PaymentTransactionModel>
     if (selectedAptId != null && selectedAptId.isNotEmpty) {
       query = query.eq('apartment_id', selectedAptId);
     }
-    final response = await query.order('created_at', ascending: false);
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(0, 99);
     return (response as List)
         .map((item) => PaymentTransactionModel.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
-  // Luồng Ban Quản Lý / Kế toán: lắng nghe tòa nhà đang chọn
+  // Luồng Ban Quản Lý / Kế toán: lọc theo tòa nhà đang chọn ngay phía server bằng inner join
   final activeBuildingId = ref.watch(activeBuildingIdProvider);
-  final response = await SupabaseConfig.client
-      .from('payment_transactions')
-      .select('*, apartments(building_id)')
-      .order('created_at', ascending: false);
+  final hasBuilding = activeBuildingId.isNotEmpty;
+  final response = await (hasBuilding
+          ? SupabaseConfig.client
+              .from('payment_transactions')
+              .select('*, apartments!inner(building_id)')
+              .eq('apartments.building_id', activeBuildingId)
+          : SupabaseConfig.client
+              .from('payment_transactions')
+              .select('*, apartments(building_id)'))
+      .order('created_at', ascending: false)
+      .range(0, 299);
 
-  final rawList = List<Map<String, dynamic>>.from(response as List);
-  final hasBuildingInfo = rawList.any((r) => (r['apartments'] as Map?)?['building_id'] != null);
-  final filtered = hasBuildingInfo
-      ? rawList.where((r) {
-          final bId = (r['apartments'] as Map?)?['building_id'] as String?;
-          return bId == null || bId == activeBuildingId;
-        })
-      : rawList;
-
-  return filtered
-      .map((item) => PaymentTransactionModel.fromJson(item))
+  return (response as List)
+      .map((item) => PaymentTransactionModel.fromJson(Map<String, dynamic>.from(item as Map)))
       .toList();
 });

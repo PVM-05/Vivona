@@ -3,12 +3,30 @@
 // Thẩm định chữ ký số HMAC-SHA512, sau đó kích hoạt RPC `process_bank_payment_webhook` bằng service_role để tự động gạch nợ.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") || "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+const IPN_CONFIG_TTL_MS = 60 * 1000;
+let cachedSupabase: SupabaseClient | null = null;
+let cachedSupabaseKey = "";
+const hmacKeyCache = new Map<string, CryptoKey>();
+const tmnConfigCache = new Map<
+  string,
+  { verifiedBuildingId: string; hashSecret: string; expiresAt: number }
+>();
+
+function getServiceSupabaseClient(url: string, serviceKey: string): SupabaseClient {
+  const key = `${url}:${serviceKey}`;
+  if (!cachedSupabase || cachedSupabaseKey !== key) {
+    cachedSupabase = createClient(url, serviceKey);
+    cachedSupabaseKey = key;
+  }
+  return cachedSupabase;
+}
 
 function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -20,21 +38,68 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 /**
- * Tính toán chữ ký HMAC-SHA512 theo chuẩn VNPay
+ * Tính toán chữ ký HMAC-SHA512 theo chuẩn VNPay (tái sử dụng CryptoKey)
  */
 async function computeHmacSha512(secret: string, data: string): Promise<string> {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(secret),
-    { name: "HMAC", hash: "SHA-512" },
-    false,
-    ["sign"]
-  );
+  let key = hmacKeyCache.get(secret);
+  if (!key) {
+    key = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(secret),
+      { name: "HMAC", hash: "SHA-512" },
+      false,
+      ["sign"]
+    );
+    if (hmacKeyCache.size >= 64) {
+      hmacKeyCache.clear();
+    }
+    hmacKeyCache.set(secret, key);
+  }
   const signature = await crypto.subtle.sign("HMAC", key, enc.encode(data));
   return Array.from(new Uint8Array(signature))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+async function resolveVerifiedBuildingAndSecret(
+  supabase: SupabaseClient,
+  tmnCode: string
+): Promise<{ verifiedBuildingId: string; hashSecret: string } | null> {
+  const cached = tmnConfigCache.get(tmnCode);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached;
+  }
+
+  const { data: configData } = await supabase
+    .from("building_payment_configs")
+    .select("building_id, vnpay_is_active")
+    .eq("vnpay_tmn_code", tmnCode)
+    .eq("vnpay_is_active", true)
+    .limit(1)
+    .maybeSingle();
+
+  if (!configData?.building_id) {
+    return null;
+  }
+
+  const { data: secretData } = await supabase
+    .from("building_payment_secrets")
+    .select("vnpay_hash_secret")
+    .eq("building_id", configData.building_id)
+    .maybeSingle();
+
+  if (!secretData?.vnpay_hash_secret) {
+    return null;
+  }
+
+  const entry = {
+    verifiedBuildingId: configData.building_id as string,
+    hashSecret: secretData.vnpay_hash_secret as string,
+    expiresAt: Date.now() + IPN_CONFIG_TTL_MS,
+  };
+  tmnConfigCache.set(tmnCode, entry);
+  return entry;
 }
 
 /**
@@ -120,12 +185,9 @@ serve(async (req: Request) => {
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabase = getServiceSupabaseClient(supabaseUrl, supabaseServiceKey);
 
-    // 3. Tìm cấu hình Secret Key tương ứng với TMN Code (Fail-Closed & Tenant-Scoped theo building_id)
-    let hashSecret = "";
-    let verifiedBuildingId: string | null = null;
-
+    // 3. Tìm cấu hình Secret Key tương ứng với TMN Code (cache 60s, Fail-Closed & Tenant-Scoped theo building_id)
     if (!tmnCode) {
       return new Response(
         JSON.stringify({ RspCode: "01", Message: "Thieu ma merchant vnp_TmnCode" }),
@@ -133,26 +195,9 @@ serve(async (req: Request) => {
       );
     }
 
-    const { data: configData } = await supabase
-      .from("building_payment_configs")
-      .select("building_id, vnpay_is_active")
-      .eq("vnpay_tmn_code", tmnCode)
-      .eq("vnpay_is_active", true)
-      .limit(1)
-      .maybeSingle();
-
-    if (configData && configData.building_id) {
-      verifiedBuildingId = configData.building_id;
-      const { data: secretData } = await supabase
-        .from("building_payment_secrets")
-        .select("vnpay_hash_secret")
-        .eq("building_id", configData.building_id)
-        .maybeSingle();
-
-      if (secretData && secretData.vnpay_hash_secret) {
-        hashSecret = secretData.vnpay_hash_secret;
-      }
-    }
+    const resolvedConfig = await resolveVerifiedBuildingAndSecret(supabase, tmnCode);
+    const hashSecret = resolvedConfig?.hashSecret || "";
+    const verifiedBuildingId = resolvedConfig?.verifiedBuildingId || null;
 
     if (!hashSecret || !verifiedBuildingId) {
       console.error(`[VNPay IPN]: Khong tim thay cau hinh active cho TMN Code: ${tmnCode}`);

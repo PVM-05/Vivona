@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Danh Sách RPCs Cốt Lõi Hệ Thống (52 Migrations Production)
+## 1. Danh Sách RPCs Cốt Lõi Hệ Thống (53 Migrations Production)
 
 > **Lưu ý An Ninh:** Hàm thử nghiệm cũ `simulate_unified_payment` đã bị **thu hồi quyền thực thi trên Production** (chỉ giữ quyền quản trị/service). Mọi luồng thanh toán thương mại bắt buộc đi qua `sepay-webhook` (`process_sepay_webhook`), `vnpay-ipn` hoặc `record_manual_payment` / `record_manual_amenity_payment` (BQL/Kế toán xác nhận).
 
@@ -22,6 +22,7 @@
 | 10 | `record_maintenance_fund_transaction` | `is_building_staff` (`admin`, `management`, `manager`, `owner`, `accountant`) | Thu/chi Quỹ Bảo Trì 2% tòa nhà với chữ ký thống nhất, tự động ghi sổ cái kiểm toán. |
 | 11 | `record_pdpl_consent` | `authenticated` (Chính chủ `auth.uid()`) | Ghi nhận/rút lại bằng chứng đồng thuận xử lý dữ liệu cá nhân theo Luật 91/2025/QH15. |
 | 12 | `get_effective_user_role` | `authenticated` / helper nội bộ | Tính toán vai trò thực tế kết hợp ủy quyền có thời hạn (`role_delegations`) theo tòa nhà. |
+| 13 | `get_building_dashboard_kpis` | `authenticated` / `service_role` (`is_super_admin` hoặc `get_user_accessible_staff_buildings`) | Tổng hợp toàn bộ KPI căn hộ, cư dân, phản ánh, liên kết, phương tiện, chỉ số, tài chính kỳ hiện tại & xu hướng 6 tháng phía PostgreSQL. |
 
 ---
 
@@ -147,4 +148,16 @@ Tính toán vai trò thực tế của người dùng kết hợp ủy quyền v
 - **Nghiệp vụ:**
   - Kiểm tra các ủy quyền còn hiệu lực trong bảng `role_delegations` (`now() BETWEEN start_date AND end_date` và `is_revoked = false`).
   - Trả về vai trò được ủy quyền ưu tiên cao hơn (VD: `resident` được ủy quyền quyền `management` trong 7 ngày) hoặc trả về vai trò gốc từ bảng `users`.
+
+---
+
+### 2.8. RPC: `get_building_dashboard_kpis`
+Tổng hợp toàn bộ chỉ số Dashboard Ban Quản Lý trực tiếp trên PostgreSQL để loại bỏ full-table scan trên client.
+
+- **Chữ ký (Signature):**
+  ```sql
+  get_building_dashboard_kpis(p_building_id UUID DEFAULT NULL) RETURNS JSONB
+  ```
+- **Quyền thực thi:** `authenticated`, `service_role` (đã `REVOKE ALL FROM PUBLIC, anon`; kiểm tra RBAC qua `is_super_admin()` và `get_user_accessible_staff_buildings()`).
+- **Dữ liệu trả về:** `total_apartments`, `empty_apartments`, `occupied_apartments`, `total_residents`, `pending_issues_count`, `in_progress_issues_count`, `pending_link_requests_count`, `pending_confirmation_invoices_count`, `pending_meter_readings_count`, `pending_anomaly_readings_count`, `pending_vehicles_count`, `financial_stats` (kỳ hiện tại theo múi giờ Việt Nam), và `revenue_trend` (6 tháng gần nhất).
 

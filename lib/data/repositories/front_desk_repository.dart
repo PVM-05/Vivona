@@ -7,8 +7,9 @@ import '../models/front_desk_stats_model.dart';
 
 class FrontDeskRepository {
   final SupabaseClient? _client;
+  final String? _defaultBuildingId;
 
-  FrontDeskRepository([this._client]);
+  FrontDeskRepository([this._client, this._defaultBuildingId]);
 
   SupabaseClient? get _supabase {
     if (_client != null) return _client;
@@ -30,16 +31,72 @@ class FrontDeskRepository {
       call: () async {
         final client = _supabase;
         if (client == null) throw const AppException('Supabase chưa sẵn sàng');
-        var query = client
-            .from('visitor_access_passes')
-            .select('*, apartments(code, building_code)');
+        final filterByBuilding = (apartmentId == null || apartmentId.isEmpty) &&
+            _defaultBuildingId != null &&
+            _defaultBuildingId.isNotEmpty;
+        var query = filterByBuilding
+            ? client
+                .from('visitor_access_passes')
+                .select('*, apartments!inner(code, building_code, building_id)')
+                .eq('apartments.building_id', _defaultBuildingId)
+            : client
+                .from('visitor_access_passes')
+                .select('*, apartments(code, building_code)');
         if (status != null && status.isNotEmpty) {
           query = query.eq('status', status);
         }
         if (apartmentId != null && apartmentId.isNotEmpty) {
           query = query.eq('apartment_id', apartmentId);
         }
-        final res = await query.order('expected_arrival', ascending: false);
+        final res = await query
+            .order('expected_arrival', ascending: false)
+            .range(0, 199);
+        return (res as List)
+            .map((j) => VisitorPassModel.fromJson(j as Map<String, dynamic>))
+            .toList();
+      },
+    );
+  }
+
+  /// Tải danh sách vé khách theo trang (lọc tòa nhà phía server)
+  Future<List<VisitorPassModel>> fetchVisitorPassesPage({
+    String? apartmentId,
+    String? status,
+    String? buildingId,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    return FailClosedGuard.guard(
+      operation: 'fetchVisitorPassesPage',
+      call: () async {
+        final client = _supabase;
+        if (client == null) throw const AppException('Supabase chưa sẵn sàng');
+        final effectiveBuildingId =
+            (buildingId != null && buildingId.isNotEmpty)
+                ? buildingId
+                : _defaultBuildingId;
+        final from = page * pageSize;
+        final to = from + pageSize - 1;
+        final filterByBuilding = (apartmentId == null || apartmentId.isEmpty) &&
+            effectiveBuildingId != null &&
+            effectiveBuildingId.isNotEmpty;
+        var query = filterByBuilding
+            ? client
+                .from('visitor_access_passes')
+                .select('*, apartments!inner(code, building_code, building_id)')
+                .eq('apartments.building_id', effectiveBuildingId)
+            : client
+                .from('visitor_access_passes')
+                .select('*, apartments(code, building_code)');
+        if (status != null && status.isNotEmpty) {
+          query = query.eq('status', status);
+        }
+        if (apartmentId != null && apartmentId.isNotEmpty) {
+          query = query.eq('apartment_id', apartmentId);
+        }
+        final res = await query
+            .order('expected_arrival', ascending: false)
+            .range(from, to);
         return (res as List)
             .map((j) => VisitorPassModel.fromJson(j as Map<String, dynamic>))
             .toList();
@@ -150,16 +207,72 @@ class FrontDeskRepository {
       call: () async {
         final client = _supabase;
         if (client == null) throw const AppException('Supabase chưa sẵn sàng');
-        var query = client
-            .from('parcels')
-            .select('*, apartments(code, building_code)');
+        final filterByBuilding = (apartmentId == null || apartmentId.isEmpty) &&
+            _defaultBuildingId != null &&
+            _defaultBuildingId.isNotEmpty;
+        var query = filterByBuilding
+            ? client
+                .from('parcels')
+                .select('*, apartments!inner(code, building_code, building_id)')
+                .eq('apartments.building_id', _defaultBuildingId)
+            : client
+                .from('parcels')
+                .select('*, apartments(code, building_code)');
         if (status != null && status.isNotEmpty) {
           query = query.eq('status', status);
         }
         if (apartmentId != null && apartmentId.isNotEmpty) {
           query = query.eq('apartment_id', apartmentId);
         }
-        final res = await query.order('arrived_at', ascending: false);
+        final res = await query
+            .order('arrived_at', ascending: false)
+            .range(0, 199);
+        return (res as List)
+            .map((j) => ParcelModel.fromJson(j as Map<String, dynamic>))
+            .toList();
+      },
+    );
+  }
+
+  /// Tải danh sách bưu kiện theo trang (lọc tòa nhà phía server)
+  Future<List<ParcelModel>> fetchParcelsPage({
+    String? status,
+    String? apartmentId,
+    String? buildingId,
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    return FailClosedGuard.guard(
+      operation: 'fetchParcelsPage',
+      call: () async {
+        final client = _supabase;
+        if (client == null) throw const AppException('Supabase chưa sẵn sàng');
+        final effectiveBuildingId =
+            (buildingId != null && buildingId.isNotEmpty)
+                ? buildingId
+                : _defaultBuildingId;
+        final from = page * pageSize;
+        final to = from + pageSize - 1;
+        final filterByBuilding = (apartmentId == null || apartmentId.isEmpty) &&
+            effectiveBuildingId != null &&
+            effectiveBuildingId.isNotEmpty;
+        var query = filterByBuilding
+            ? client
+                .from('parcels')
+                .select('*, apartments!inner(code, building_code, building_id)')
+                .eq('apartments.building_id', effectiveBuildingId)
+            : client
+                .from('parcels')
+                .select('*, apartments(code, building_code)');
+        if (status != null && status.isNotEmpty) {
+          query = query.eq('status', status);
+        }
+        if (apartmentId != null && apartmentId.isNotEmpty) {
+          query = query.eq('apartment_id', apartmentId);
+        }
+        final res = await query
+            .order('arrived_at', ascending: false)
+            .range(from, to);
         return (res as List)
             .map((j) => ParcelModel.fromJson(j as Map<String, dynamic>))
             .toList();

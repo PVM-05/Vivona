@@ -6,8 +6,7 @@
 
 ## 1. Danh Mục Tài Liệu Chuẩn Công Nghiệp (Production Documentation Suite)
 
-Toàn bộ tài liệu dự án được quy hoạch tinh gọn theo 7 nhóm chuẩn B2B SaaS (không lưu trữ tài liệu nháp hay báo cáo học thuật cũ):
-
+Toàn bộ tài liệu dự án được quy hoạch tinh gọn theo 7 nhóm chuẩn B2B SaaS
 | STT | Phân nhóm | Tài liệu | Nội dung cốt lõi |
 | :---: | :--- | :--- | :--- |
 | 1 | **Sản phẩm & Nghiệp vụ** | [PRODUCT_SPECIFICATION.md](./PRODUCT_SPECIFICATION.md) | Đặc tả PRD & SRS thương mại cho 7 vai trò người dùng trên Mobile & Web Workstation. |
@@ -23,7 +22,7 @@ Toàn bộ tài liệu dự án được quy hoạch tinh gọn theo 7 nhóm chu
 | 11 | **Vận hành Chuỗi Nhà trọ / CHDV** | [BAN_GIAO_PHONG_TRO.md](./BAN_GIAO_PHONG_TRO.md) | Hướng dẫn cấu hình biểu giá điện nước, hợp đồng thuê và bàn giao tài sản cho mô hình căn hộ dịch vụ. |
 | 12 | **Tích hợp Thanh toán SePay** | [SEPAY_INTEGRATION_GUIDE.md](./SEPAY_INTEGRATION_GUIDE.md) | Hướng dẫn kết nối VietQR động Napas 247 & Webhook gạch nợ tự động 24/7 qua SePay. |
 | 13 | **Sổ tay Triển khai (Playbook)** | [DEPLOYMENT_PLAYBOOK.md](./DEPLOYMENT_PLAYBOOK.md) | Quy trình đóng gói, cấu hình biến môi trường (`--dart-define`) và triển khai đa nền tảng. |
-| 14 | **Runbook Migration Production** | [MIGRATION_DEPLOYMENT_RUNBOOK.md](./MIGRATION_DEPLOYMENT_RUNBOOK.md) | Quy trình chuẩn đẩy 52 SQL Migrations & 4 Edge Functions lên Supabase Production (`vpgimjyyechhuofjghsb`). |
+| 14 | **Runbook Migration Production** | [MIGRATION_DEPLOYMENT_RUNBOOK.md](./MIGRATION_DEPLOYMENT_RUNBOOK.md) | Quy trình chuẩn đẩy 53 SQL Migrations & 4 Edge Functions lên Supabase Production (`vpgimjyyechhuofjghsb`). |
 | 15 | **Kiểm thử & Đảm bảo Chất lượng** | [TESTING_AND_QA.md](./TESTING_AND_QA.md) | Chiến lược TDD, `1,325+` automated test cases (Unit, Widget, Integration, Security RLS) và CI Quality Gate. |
 | 16 | **Masterplan Thiết kế UI/UX** | [plans/2026-11-21-mobbin-redesign-masterplan.md](./plans/2026-11-21-mobbin-redesign-masterplan.md) | Kiến trúc hệ thống giao diện 65/65 màn hình chuẩn SaaS 2026 (Zero Hardcoded Colors/FontSizes, Dark Mode, WCAG AA). |
 | 17 | **Pháp lý & Bảo vệ Dữ liệu (PDPL)** | [PRIVACY_POLICY.md](./PRIVACY_POLICY.md) / [TERMS_OF_SERVICE.md](./TERMS_OF_SERVICE.md) | Chính sách bảo vệ dữ liệu cá nhân theo Luật 91/2025/QH15 & Nghị định 356/2025/NĐ-CP và Điều khoản sử dụng. |
@@ -32,7 +31,7 @@ Toàn bộ tài liệu dự án được quy hoạch tinh gọn theo 7 nhóm chu
 
 ## 2. Cấu Trúc Thư Mục `supabase/` Chuẩn Hóa
 
-- **`supabase/migrations/`**: Chứa **52 tệp migration chính thức** định dạng chuẩn 14 chữ số (`20261027010000_baseline_schema.sql` → `20261201010000_scalability_sequences_indexes_rls_and_set_based_rpcs.sql`), đồng bộ 1:1 với bảng `supabase_migrations.schema_migrations` trên Production (`vpgimjyyechhuofjghsb`). Toàn bộ các bản nháp pre-baseline cũ (`migrations_archive`) đã được loại bỏ sau khi hợp nhất hoàn chỉnh vào baseline và các đợt hardening.
+- **`supabase/migrations/`**: Chứa **53 tệp migration chính thức** định dạng chuẩn 14 chữ số (`20261027010000_baseline_schema.sql` → `20261201020000_building_dashboard_kpis_rpc.sql`), đồng bộ 1:1 với bảng `supabase_migrations.schema_migrations` trên Production (`vpgimjyyechhuofjghsb`). Toàn bộ các bản nháp pre-baseline cũ (`migrations_archive`) đã được loại bỏ sau khi hợp nhất hoàn chỉnh vào baseline và các đợt hardening.
 - **`supabase/functions/`**: Chứa 4 Deno Edge Functions đang vận hành trên Production:
   - `create-vnpay-url`: Khởi tạo URL thanh toán VNPay 2.1.0 phía máy chủ (Server-Authoritative, Tenant-Scoped).
   - `vnpay-ipn`: Xác thực chữ ký số HMAC-SHA512 hằng thời gian và gạch nợ tự động chống Cross-Tenant Spoofing.
