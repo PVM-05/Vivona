@@ -12,9 +12,6 @@ final invoiceItemsStreamProvider = StreamProvider.family<List<Map<String, dynami
 /// Provider tải chi tiết danh sách các mục chi phí của một hóa đơn
 /// Dùng chung trung lập cho cả màn hình Cư dân và Ban Quản lý (xem / sửa hóa đơn)
 final invoiceItemsDetailProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, invoiceId) async {
-  // Lắng nghe thay đổi realtime của invoice items
-  ref.watch(invoiceItemsStreamProvider(invoiceId));
-  
   final response = await SupabaseConfig.client
       .from('invoice_items')
       .select()

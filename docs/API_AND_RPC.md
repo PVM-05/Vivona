@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Danh Sách RPCs Cốt Lõi Hệ Thống (51 Migrations Production)
+## 1. Danh Sách RPCs Cốt Lõi Hệ Thống (52 Migrations Production)
 
 > **Lưu ý An Ninh:** Hàm thử nghiệm cũ `simulate_unified_payment` đã bị **thu hồi quyền thực thi trên Production** (chỉ giữ quyền quản trị/service). Mọi luồng thanh toán thương mại bắt buộc đi qua `sepay-webhook` (`process_sepay_webhook`), `vnpay-ipn` hoặc `record_manual_payment` / `record_manual_amenity_payment` (BQL/Kế toán xác nhận).
 

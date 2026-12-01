@@ -5,7 +5,9 @@ import 'package:vivona/data/models/user_model.dart';
 import 'package:vivona/data/models/invoice_model.dart';
 import 'package:vivona/data/models/issue_model.dart';
 import 'package:vivona/data/models/announcement_model.dart';
+import 'package:vivona/data/models/equipment_maintenance_task_model.dart';
 import 'package:vivona/data/providers/auth_provider.dart';
+import 'package:vivona/data/providers/equipment_provider.dart';
 import 'package:vivona/data/providers/resident_invoice_provider.dart';
 import 'package:vivona/data/providers/resident_issue_provider.dart';
 import 'package:vivona/data/providers/announcement_provider.dart';
@@ -58,6 +60,20 @@ void main() {
         announcementsStreamProvider.overrideWith((ref) => Stream.value(<AnnouncementModel>[])),
         unreadNotificationsCountProvider.overrideWith((ref) => 0),
         residentApartmentsProvider.overrideWith((ref) => []),
+        activeServiceInterruptionsProvider.overrideWith(
+          (ref, building) async => [
+            EquipmentMaintenanceTaskModel(
+              id: 'task-maint-1',
+              equipmentId: 'eq-1',
+              equipmentName: 'Thang máy khách P1',
+              title: 'Bảo dưỡng định kỳ thang máy',
+              scheduledStart: DateTime(2026, 12, 1, 8, 0),
+              scheduledEnd: DateTime(2026, 12, 1, 11, 0),
+              status: 'in_progress',
+              affectsService: true,
+            ),
+          ],
+        ),
       ],
       child: const MaterialApp(
         home: ResidentHomeScreen(),

@@ -10,29 +10,17 @@ final handbookRepositoryProvider = Provider<HandbookRepository>((ref) {
   return HandbookRepository(effectiveBuildingId);
 });
 
-// Realtime Stream Triggers
-final _contactsStreamProvider = StreamProvider.autoDispose((ref) {
-  return ref.watch(handbookRepositoryProvider).watchContacts();
-});
-
-final _rulesStreamProvider = StreamProvider.autoDispose((ref) {
-  return ref.watch(handbookRepositoryProvider).watchRules();
-});
-
 final _amenitiesStreamProvider = StreamProvider.autoDispose((ref) {
   return ref.watch(handbookRepositoryProvider).watchAmenities();
 });
 
-// Future Providers that auto-refresh when Realtime events occur
+// Future Providers refreshed explicitly on management mutations and pull-to-refresh
 final emergencyContactsProvider = FutureProvider.autoDispose<List<EmergencyContactModel>>((ref) async {
-  // Lắng nghe stream để tự động fetch lại khi có thay đổi
-  ref.watch(_contactsStreamProvider);
   final repo = ref.watch(handbookRepositoryProvider);
   return await repo.fetchEmergencyContacts();
 });
 
 final buildingRulesProvider = FutureProvider.autoDispose<List<BuildingRuleModel>>((ref) async {
-  ref.watch(_rulesStreamProvider);
   final repo = ref.watch(handbookRepositoryProvider);
   return await repo.fetchBuildingRules();
 });

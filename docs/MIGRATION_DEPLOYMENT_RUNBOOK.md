@@ -1,8 +1,8 @@
 # Vivona — Kịch Bản Kiểm Thử & Triển Khai Push Migration An Toàn
 ## (Staging Trước, Production Sau — Chuẩn Bị Ngày 21/11/2026)
 
-> **MÃ NGUỒN KIỂM CHỨNG:** Nhánh `main` (Cập nhật ngày 27/11/2026)  
-> **QUY MÔ MIGRATION:** 51 tệp migration chính thức chuẩn hóa timestamp 14 chữ số (`20261027010000` → `20261127040000`, đã dọn bỏ hoàn toàn `migrations_archive` cũ)  
+> **MÃ NGUỒN KIỂM CHỨNG:** Nhánh `main` (Cập nhật ngày 01/12/2026)  
+> **QUY MÔ MIGRATION:** 52 tệp migration chính thức chuẩn hóa timestamp 14 chữ số (`20261027010000` → `20261201010000`, đã dọn bỏ hoàn toàn `migrations_archive` cũ)  
 > **DỰ ÁN ĐÍCH (REMOTE):** `Ứng Dụng Quản Lý Chung Cư` (Project Ref: `vpgimjyyechhuofjghsb`) — Environment: `production`  
 > **MỤC ĐÍCH TÀI LIỆU:** Cung cấp quy trình vận hành tiêu chuẩn (SOP Runbook) cho Kỹ sư Vận hành / Agent Triển khai đưa toàn bộ các bản vá bảo mật đa cơ sở (Multi-Tenant RLS), chống nâng quyền, toàn vẹn thanh toán SePay/VNPay, lưu vết PDPL 2026 và 4 Edge Functions lên cơ sở dữ liệu thực tế an toàn 100%.
 
@@ -385,4 +385,16 @@ Xác nhận lại: Gọi `verify_activation_code` trên môi trường Productio
    - Đã gỡ bỏ hàm nháp cũ `smart-service`; hệ thống Production chỉ vận hành đúng **4 Edge Functions chính thức** (`create-vnpay-url`, `vnpay-ipn`, `sepay-webhook`, `send-fcm-notification`).
 3. **Đóng gói phát hành & An ninh Client**:
    - Loại bỏ `.env` / `.env.example` khỏi asset bundle, chuẩn hóa build qua `--dart-define` / `--dart-define-from-file`, cấu hình điều kiện `google-services.json`, bật R8 minify/shrink Android release, bổ sung cách ly đa tài khoản + chống poison-pill cho `OfflineSyncManager` và khóa `PopScope` + nút từ chối cho `PdplConsentDialog`.
+
+---
+
+## 12. Nhật Ký Tối Ưu Chịu Tải CSDL — Đợt 2 (Migration #52 — 01/12/2026)
+
+1. **Database Migration (`20261201010000_scalability_sequences_indexes_rls_and_set_based_rpcs.sql`) — Hoàn tất 52/52 migrations trên Production:**
+   - Thay thế 5 hàm sinh mã dùng `MAX(SUBSTRING(...))+1` / `COUNT(*)+1` sang PostgreSQL `SEQUENCE` nguyên tử (`nextval`), nâng `fn_generate_invoice_payment_code` lên 8 ký tự hex, và chỉ định tường minh `extensions.digest` / `extensions.gen_random_bytes` + `SET search_path`.
+   - Dọn bỏ 17 index trùng lặp; bổ sung toàn bộ 71 index khóa ngoại (`0` FK thiếu index), expression index `notifications ((payload->>'announcement_id'), is_read)` và partial index `payment_transactions (idempotency_key)`.
+   - Tạo bộ 3 hàm tập hợp `InitPlan` (`get_user_accessible_staff_buildings`, `get_user_accessible_apartments`, `get_user_accessible_tenant_buildings`), vá 2 policy lỗi tham chiếu tổ chức trên `buildings` & `organizations`, gỡ bỏ 26 policy legacy `{public}` dư thừa, chuyển toàn bộ RLS sang `(SELECT auth.uid())` (`0` policy trần).
+   - Vá lỗi `42P01 relation "public.user_buildings"` trên 3 RPC hóa đơn/nhắc nợ và viết lại 6 RPC hàng loạt/phát sóng sang dạng set-based.
+   - Tinh gọn `supabase_realtime` từ 21 xuống 13 bảng đang lắng nghe thực tế (`handbook_provider` và `invoice_items_provider` đồng bộ ngắt 3 kênh stream dư thừa).
+
 
