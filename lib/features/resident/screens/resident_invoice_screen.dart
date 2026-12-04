@@ -16,6 +16,7 @@ import '../../../core/utils/app_haptics.dart';
 import '../../../data/providers/payment_provider.dart';
 import '../../../data/providers/resident_invoice_provider.dart';
 import '../../../data/models/invoice_model.dart';
+import '../widgets/apartment_switcher_chip.dart';
 import 'resident_invoice_detail_screen.dart';
 
 class ResidentInvoiceScreen extends ConsumerStatefulWidget {
@@ -37,6 +38,10 @@ class _ResidentInvoiceScreenState extends ConsumerState<ResidentInvoiceScreen> {
       appBar: AppBar(
         title: const Text('Hóa Đơn & Thanh Toán'),
         actions: [
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: ApartmentSwitcherChip(onDarkBackground: false),
+          ),
           IconButton(
             icon: const Icon(Icons.history_outlined),
             tooltip: 'Lịch sử giao dịch VietQR',

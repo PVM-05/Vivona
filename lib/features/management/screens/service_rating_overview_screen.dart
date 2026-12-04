@@ -77,34 +77,50 @@ class _ServiceRatingOverviewScreenState
             }
 
             // Tính toán số liệu thống kê
+            var sumOverall = 0.0;
+            var sumSpeed = 0.0;
+            var sumAttitude = 0.0;
+            var sumQuality = 0.0;
+            var highSatisfactionCount = 0;
+            var fiveStarCount = 0;
+            var fourStarCount = 0;
+            var lowStarCount = 0;
+            final filteredRatings = <IssueRatingModel>[];
+
+            for (final r in ratings) {
+              sumOverall += r.overallRating;
+              sumSpeed += r.speedRating;
+              sumAttitude += r.attitudeRating;
+              sumQuality += r.qualityRating;
+              if (r.overallRating >= 4.0) {
+                highSatisfactionCount++;
+              }
+              if (r.overallRating >= 4.8) {
+                fiveStarCount++;
+              } else if (r.overallRating >= 4.0) {
+                fourStarCount++;
+              } else {
+                lowStarCount++;
+              }
+
+              final matchesFilter = switch (_selectedFilter) {
+                '5_star' => r.overallRating >= 4.8,
+                '4_star' => r.overallRating >= 4.0 && r.overallRating < 4.8,
+                'low_star' => r.overallRating < 4.0,
+                _ => true,
+              };
+              if (matchesFilter) {
+                filteredRatings.add(r);
+              }
+            }
+
             final totalRatings = ratings.length;
-            final avgOverall =
-                ratings.map((r) => r.overallRating).reduce((a, b) => a + b) /
-                totalRatings;
-            final avgSpeed =
-                ratings.map((r) => r.speedRating).reduce((a, b) => a + b) /
-                totalRatings;
-            final avgAttitude =
-                ratings.map((r) => r.attitudeRating).reduce((a, b) => a + b) /
-                totalRatings;
-            final avgQuality =
-                ratings.map((r) => r.qualityRating).reduce((a, b) => a + b) /
-                totalRatings;
-            final highSatisfactionCount = ratings
-                .where((r) => r.overallRating >= 4.0)
-                .length;
+            final avgOverall = sumOverall / totalRatings;
+            final avgSpeed = sumSpeed / totalRatings;
+            final avgAttitude = sumAttitude / totalRatings;
+            final avgQuality = sumQuality / totalRatings;
             final satisfactionRate = (highSatisfactionCount / totalRatings * 100)
                 .toStringAsFixed(0);
-
-            // Áp dụng bộ lọc (đồng nhất ngưỡng 4.0 sao, không bỏ lọt khoảng 3.8 - 3.99)
-            final filteredRatings = ratings.where((r) {
-              if (_selectedFilter == '5_star') return r.overallRating >= 4.8;
-              if (_selectedFilter == '4_star') {
-                return r.overallRating >= 4.0 && r.overallRating < 4.8;
-              }
-              if (_selectedFilter == 'low_star') return r.overallRating < 4.0;
-              return true;
-            }).toList();
 
             return Center(
               child: ConstrainedBox(
@@ -115,66 +131,84 @@ class _ServiceRatingOverviewScreenState
                     HapticFeedback.lightImpact();
                     ref.invalidate(allIssueRatingsProvider);
                   },
-                  child: ListView(
+                  child: CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: AppSpacing.p16,
-                    children: [
-                      // ─── Header: Tổng quan KPI & Điểm số ───
-                      _buildKpiCard(
-                        context,
-                        avgOverall: avgOverall,
-                        satisfactionRate: satisfactionRate,
-                        totalRatings: totalRatings,
-                        avgSpeed: avgSpeed,
-                        avgAttitude: avgAttitude,
-                        avgQuality: avgQuality,
-                      ),
-                      AppSpacing.h16,
+                    slivers: [
+                      SliverPadding(
+                        padding: AppSpacing.p16,
+                        sliver: SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // ─── Header: Tổng quan KPI & Điểm số ───
+                              _buildKpiCard(
+                                context,
+                                avgOverall: avgOverall,
+                                satisfactionRate: satisfactionRate,
+                                totalRatings: totalRatings,
+                                avgSpeed: avgSpeed,
+                                avgAttitude: avgAttitude,
+                                avgQuality: avgQuality,
+                              ),
+                              AppSpacing.h16,
 
-                      // ─── Thanh lọc FilterChips ───
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _buildFilterChip(
-                              context,
-                              'all',
-                              'Tất cả (${ratings.length})',
-                            ),
-                            AppSpacing.w8,
-                            _buildFilterChip(
-                              context,
-                              '5_star',
-                              '5 sao (${ratings.where((r) => r.overallRating >= 4.8).length})',
-                            ),
-                            AppSpacing.w8,
-                            _buildFilterChip(
-                              context,
-                              '4_star',
-                              '4 sao (${ratings.where((r) => r.overallRating >= 4.0 && r.overallRating < 4.8).length})',
-                            ),
-                            AppSpacing.w8,
-                            _buildFilterChip(
-                              context,
-                              'low_star',
-                              'Cần cải thiện (<4 sao) (${ratings.where((r) => r.overallRating < 4.0).length})',
-                            ),
-                          ],
+                              // ─── Thanh lọc FilterChips ───
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    _buildFilterChip(
+                                      context,
+                                      'all',
+                                      'Tất cả ($totalRatings)',
+                                    ),
+                                    AppSpacing.w8,
+                                    _buildFilterChip(
+                                      context,
+                                      '5_star',
+                                      '5 sao ($fiveStarCount)',
+                                    ),
+                                    AppSpacing.w8,
+                                    _buildFilterChip(
+                                      context,
+                                      '4_star',
+                                      '4 sao ($fourStarCount)',
+                                    ),
+                                    AppSpacing.w8,
+                                    _buildFilterChip(
+                                      context,
+                                      'low_star',
+                                      'Cần cải thiện (<4 sao) ($lowStarCount)',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      AppSpacing.h16,
-
-                      // ─── Danh sách từng đánh giá ───
                       if (filteredRatings.isEmpty)
-                        const AppEmptyState(
-                          icon: Icons.filter_alt_off_outlined,
-                          title: 'Không có đánh giá phù hợp',
-                          description:
-                              'Không có đánh giá nào phù hợp với bộ lọc đã chọn.',
+                        const SliverPadding(
+                          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          sliver: SliverToBoxAdapter(
+                            child: AppEmptyState(
+                              icon: Icons.filter_alt_off_outlined,
+                              title: 'Không có đánh giá phù hợp',
+                              description:
+                                  'Không có đánh giá nào phù hợp với bộ lọc đã chọn.',
+                            ),
+                          ),
                         )
                       else
-                        ...filteredRatings.map(
-                          (rating) => _buildRatingItemCard(context, rating),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          sliver: SliverList.builder(
+                            itemCount: filteredRatings.length,
+                            itemBuilder: (ctx, index) => _buildRatingItemCard(
+                              ctx,
+                              filteredRatings[index],
+                            ),
+                          ),
                         ),
                     ],
                   ),

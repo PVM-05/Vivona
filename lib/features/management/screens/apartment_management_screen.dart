@@ -12,6 +12,7 @@ import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_card.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_skeleton_shimmer.dart';
+import '../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../core/widgets/role_guard.dart';
 import '../../../data/models/apartment_model.dart';
 import '../../../data/models/batch_import_model.dart';
@@ -36,6 +37,8 @@ class _ApartmentManagementScreenState
   int? _selectedFloor;
   String _statusFilter = 'all';
   bool _isGridView = true;
+  int _currentPage = 0;
+  static const int _pageSize = 25;
 
   @override
   void dispose() {
@@ -577,6 +580,14 @@ class _ApartmentManagementScreenState
     final occupancyRate = allApartments.isNotEmpty
         ? (occupiedCount / allApartments.length) * 100
         : 0.0;
+    final totalPages = filteredApartments.isEmpty
+        ? 1
+        : (filteredApartments.length / _pageSize).ceil();
+    final safePage = _currentPage.clamp(0, totalPages - 1);
+    final pagedApartments = filteredApartments
+        .skip(safePage * _pageSize)
+        .take(_pageSize)
+        .toList();
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(apartmentsProvider),
@@ -732,7 +743,7 @@ class _ApartmentManagementScreenState
                       ),
                     ),
                   ],
-                  rows: filteredApartments.map((apt) {
+                  rows: pagedApartments.map((apt) {
                     final statusColor = apt.isEmpty
                         ? paidColor
                         : colorScheme.primary;
@@ -849,6 +860,12 @@ class _ApartmentManagementScreenState
                 ),
               ),
             ),
+          ),
+          AppTablePaginationBar(
+            currentPage: safePage,
+            pageSize: _pageSize,
+            totalItems: filteredApartments.length,
+            onPageChanged: (page) => setState(() => _currentPage = page),
           ),
         ],
       ),

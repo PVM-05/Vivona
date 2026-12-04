@@ -9,25 +9,25 @@ final accountingRepositoryProvider = Provider<AccountingRepository>((ref) {
 });
 
 final apartmentLedgerEntriesProvider =
-    FutureProvider.family<List<ApartmentLedgerEntryModel>, String>((ref, apartmentId) async {
+    FutureProvider.autoDispose.family<List<ApartmentLedgerEntryModel>, String>((ref, apartmentId) async {
   final repo = ref.watch(accountingRepositoryProvider);
   return repo.fetchLedgerEntries(apartmentId: apartmentId);
 });
 
 final apartmentBalanceProvider =
-    FutureProvider.family<double, String>((ref, apartmentId) async {
+    FutureProvider.autoDispose.family<double, String>((ref, apartmentId) async {
   final repo = ref.watch(accountingRepositoryProvider);
   return repo.fetchApartmentBalance(apartmentId);
 });
 
 final accountingPeriodsProvider =
-    FutureProvider.family<List<AccountingPeriodModel>, String>((ref, buildingId) async {
+    FutureProvider.autoDispose.family<List<AccountingPeriodModel>, String>((ref, buildingId) async {
   final repo = ref.watch(accountingRepositoryProvider);
   return repo.fetchAccountingPeriods(buildingId);
 });
 
 final creditNotesProvider =
-    FutureProvider.family<List<CreditNoteModel>, String>((ref, buildingId) async {
+    FutureProvider.autoDispose.family<List<CreditNoteModel>, String>((ref, buildingId) async {
   final repo = ref.watch(accountingRepositoryProvider);
   return repo.fetchCreditNotes(buildingId: buildingId);
 });

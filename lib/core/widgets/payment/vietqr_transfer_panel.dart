@@ -1,12 +1,16 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/app_haptics.dart';
+import '../../utils/cross_platform_file_export.dart';
 
-class VietQrTransferPanel extends StatelessWidget {
+class VietQrTransferPanel extends StatefulWidget {
   final bool hasBankConfig;
   final bool hasValidMemo;
   final String vietQrString;
@@ -29,8 +33,16 @@ class VietQrTransferPanel extends StatelessWidget {
   });
 
   @override
+  State<VietQrTransferPanel> createState() => _VietQrTransferPanelState();
+}
+
+class _VietQrTransferPanelState extends State<VietQrTransferPanel> {
+  final GlobalKey _qrCardKey = GlobalKey();
+  bool _isExporting = false;
+
+  @override
   Widget build(BuildContext context) {
-    if (!hasBankConfig) {
+    if (!widget.hasBankConfig) {
       return const _PaymentWarningBanner(
         icon: Icons.warning_amber_rounded,
         message:
@@ -38,7 +50,7 @@ class VietQrTransferPanel extends StatelessWidget {
       );
     }
 
-    if (!hasValidMemo) {
+    if (!widget.hasValidMemo) {
       return const _PaymentWarningBanner(
         icon: Icons.warning_amber_rounded,
         message:
@@ -46,12 +58,20 @@ class VietQrTransferPanel extends StatelessWidget {
       );
     }
 
+    final vietQrString = widget.vietQrString;
+    final bankName = widget.bankName;
+    final bankAccountNumber = widget.bankAccountNumber;
+    final bankAccountName = widget.bankAccountName;
+    final cleanMemo = widget.cleanMemo;
+    final amount = widget.amount;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final accentBlue = AppTheme.getSemanticSecondary(context);
 
-    return Container(
+    return RepaintBoundary(
+      key: _qrCardKey,
+      child: Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isDark
@@ -143,7 +163,7 @@ class VietQrTransferPanel extends StatelessWidget {
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
-            runSpacing: 4,
+            runSpacing: 8,
             children: [
               _CopyChip(
                 label: 'Sao chép STK',
@@ -168,6 +188,20 @@ class VietQrTransferPanel extends StatelessWidget {
                   value: amount.toInt().toString(),
                   message: 'Đã sao chép số tiền vào bộ nhớ tạm',
                 ),
+              ),
+              _CopyChip(
+                icon: Icons.download_rounded,
+                label: _isExporting ? 'Đang tạo ảnh...' : 'Lưu ảnh QR',
+                onPressed: _isExporting
+                    ? null
+                    : () => _exportQrCard(isShare: false),
+              ),
+              _CopyChip(
+                icon: Icons.share_outlined,
+                label: 'Chia sẻ QR',
+                onPressed: _isExporting
+                    ? null
+                    : () => _exportQrCard(isShare: true),
               ),
             ],
           ),
@@ -212,7 +246,57 @@ class VietQrTransferPanel extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
+  }
+
+  Future<void> _exportQrCard({required bool isShare}) async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+    try {
+      final boundary = _qrCardKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final pngBytes = byteData.buffer.asUint8List();
+      final safeMemo = widget.cleanMemo.isNotEmpty
+          ? widget.cleanMemo.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+          : 'vietqr';
+      await saveAndShareBytes(
+        bytes: pngBytes,
+        fileName: 'vivona_qr_$safeMemo.png',
+        mimeType: 'image/png',
+        shareText: isShare
+            ? 'Mã VietQR thanh toán ${widget.bankName} - STK ${widget.bankAccountNumber}'
+            : null,
+      );
+      if (!mounted) return;
+      AppHaptics.selection();
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            isShare
+                ? 'Đã sẵn sàng chia sẻ mã QR'
+                : 'Đã lưu ảnh mã QR thanh toán',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('Không thể xuất ảnh mã QR. Vui lòng thử lại.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
   }
 
   void _copyToClipboard(
@@ -222,7 +306,7 @@ class VietQrTransferPanel extends StatelessWidget {
   }) {
     AppHaptics.selection();
     Clipboard.setData(ClipboardData(text: value));
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         content: Text(message),
         duration: const Duration(seconds: 2),
@@ -331,30 +415,41 @@ class _PaymentWarningBanner extends StatelessWidget {
 }
 
 class _CopyChip extends StatelessWidget {
+  final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
-  const _CopyChip({required this.label, required this.onPressed});
+  const _CopyChip({
+    this.icon = Icons.copy_rounded,
+    required this.label,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ActionChip(
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      avatar: Icon(Icons.copy_rounded, size: 15, color: colorScheme.primary),
-      label: Text(
-        label,
-        style: context.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      child: Center(
+        widthFactor: 1.0,
+        child: ActionChip(
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          avatar: Icon(icon, size: 15, color: colorScheme.primary),
+          label: Text(
+            label,
+            style: context.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          backgroundColor: isDark
+              ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
+              : colorScheme.surface,
+          side: BorderSide(
+            color: colorScheme.primary.withValues(alpha: isDark ? 0.45 : 0.3),
+          ),
+          onPressed: onPressed,
+        ),
       ),
-      backgroundColor: isDark
-          ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
-          : colorScheme.surface,
-      side: BorderSide(
-        color: colorScheme.primary.withValues(alpha: isDark ? 0.45 : 0.3),
-      ),
-      onPressed: onPressed,
     );
   }
 }

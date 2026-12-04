@@ -522,30 +522,27 @@ class ManagementRepository {
 
   Future<void> resolveIssueWithProof({
     required String issueId,
-
     required String staffId,
-
     required List<File> proofFiles,
   }) async {
-    for (int i = 0; i < proofFiles.length; i++) {
-      final file = proofFiles[i];
+    if (proofFiles.isNotEmpty) {
+      await Future.wait(
+        List.generate(proofFiles.length, (i) async {
+          final file = proofFiles[i];
+          final fileExt = file.path.split('.').last;
+          final fileName =
+              '$staffId/$issueId/proof_${DateTime.now().millisecondsSinceEpoch}_$i.$fileExt';
 
-      final fileExt = file.path.split('.').last;
+          await _client.storage.from('issue-images').upload(fileName, file);
 
-      final fileName =
-          '$staffId/$issueId/proof_${DateTime.now().millisecondsSinceEpoch}_$i.$fileExt';
-
-      await _client.storage.from('issue-images').upload(fileName, file);
-
-      // Lưu trực tiếp object path vào cơ sở dữ liệu
-
-      await _client.from('issue_images').insert({
-        'issue_report_id': issueId,
-
-        'image_url': fileName,
-
-        'image_role': 'resolution_proof',
-      });
+          // Lưu trực tiếp object path vào cơ sở dữ liệu
+          await _client.from('issue_images').insert({
+            'issue_report_id': issueId,
+            'image_url': fileName,
+            'image_role': 'resolution_proof',
+          });
+        }),
+      );
     }
 
     await updateIssueStatus(issueId, 'resolved', assignedStaffId: staffId);

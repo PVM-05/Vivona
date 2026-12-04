@@ -228,10 +228,31 @@ class _FrontDeskWorkstationScreenState
               Expanded(
                 child: AppSearchField(
                   controller: _searchVisitorCtrl,
-                  hintText: 'Tìm theo mã vé, tên khách, căn hộ...',
+                  hintText: 'Tìm theo mã vé, tên khách, căn hộ (Enter để check-in)...',
                   onChanged: (val) =>
                       setState(() => _visitorSearch = val.toLowerCase().trim()),
                   onClear: () => setState(() => _visitorSearch = ''),
+                  onSubmitted: () async {
+                    final query = _searchVisitorCtrl.text.trim();
+                    if (query.isEmpty) return;
+                    final passes = visitorsAsync.valueOrNull ?? const [];
+                    final qLower = query.toLowerCase();
+                    final matches = passes
+                        .where(
+                          (p) =>
+                              p.isCheckInAllowed &&
+                              (p.passCode.toLowerCase() == qLower ||
+                                  p.passCode.toLowerCase().contains(qLower) ||
+                                  p.visitorName.toLowerCase().contains(qLower) ||
+                                  (p.apartmentCode?.toLowerCase() == qLower)),
+                        )
+                        .toList();
+                    if (matches.length == 1) {
+                      await _processVisitorCode(matches.first.passCode);
+                    } else if (query.length >= 4 && !query.contains(' ')) {
+                      await _processVisitorCode(query.toUpperCase());
+                    }
+                  },
                 ),
               ),
               AppSpacing.w8,

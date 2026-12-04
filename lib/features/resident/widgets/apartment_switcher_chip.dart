@@ -11,7 +11,9 @@ import '../../../data/providers/resident_apartment_provider.dart';
 
 /// Widget chọn căn hộ (Apartment Switcher) hiển thị trên header trang chủ cư dân.
 class ApartmentSwitcherChip extends ConsumerWidget {
-  const ApartmentSwitcherChip({super.key});
+  final bool onDarkBackground;
+
+  const ApartmentSwitcherChip({super.key, this.onDarkBackground = true});
 
   void _showApartmentSelectionSheet(
     BuildContext context,
@@ -142,33 +144,83 @@ class ApartmentSwitcherChip extends ConsumerWidget {
 
     return apartmentsAsync.when(
       data: (apartments) {
+        final colorScheme = Theme.of(context).colorScheme;
+        final fgColor =
+            onDarkBackground ? Colors.white : colorScheme.onPrimaryContainer;
+        final chipBgColor = onDarkBackground
+            ? Colors.white.withValues(alpha: 0.2)
+            : colorScheme.primaryContainer.withValues(alpha: 0.85);
+        final chipBorderColor = onDarkBackground
+            ? Colors.white.withValues(alpha: 0.35)
+            : colorScheme.primary.withValues(alpha: 0.25);
+
         if (apartments.isEmpty) {
           // Chưa liên kết căn hộ
-          return GestureDetector(
-            onTap: () => context.push(AppRoutes.residentLinkRequest),
-            child: AppGlassCard(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              borderRadius: AppRadius.rFull,
-              opacity: 0.2,
-              blur: 8.0,
-              borderColor: Colors.white.withValues(alpha: 0.3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.add_link, color: Colors.white, size: 16),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      'Liên kết căn hộ',
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                      style: context.labelMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              widthFactor: 1.0,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.push(AppRoutes.residentLinkRequest),
+                child: onDarkBackground
+                    ? AppGlassCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        borderRadius: AppRadius.rFull,
+                        opacity: 0.2,
+                        blur: 8.0,
+                        borderColor: Colors.white.withValues(alpha: 0.3),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add_link, color: fgColor, size: 16),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Liên kết căn hộ',
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: context.labelMedium?.copyWith(
+                                  color: fgColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: chipBgColor,
+                          borderRadius: AppRadius.rFull,
+                          border: Border.all(color: chipBorderColor),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add_link, color: fgColor, size: 16),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Liên kết căn hộ',
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: context.labelMedium?.copyWith(
+                                  color: fgColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
-                ],
               ),
             ),
           );
@@ -178,44 +230,69 @@ class ApartmentSwitcherChip extends ConsumerWidget {
         final code = aptInfo?['code'] ?? 'Căn hộ';
         final hasMultiple = apartments.length > 1;
 
-        return GestureDetector(
-          onTap: () => _showApartmentSelectionSheet(
-            context,
-            ref,
-            apartments,
-            selectedId,
-          ),
-          child: AppGlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            borderRadius: AppRadius.rFull,
-            opacity: 0.2,
-            blur: 8.0,
-            borderColor: Colors.white.withValues(alpha: 0.35),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.apartment, color: Colors.white, size: 16),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    '$code',
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                    style: context.labelMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+        final chipContent = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.apartment, color: fgColor, size: 16),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '$code',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: context.labelMedium?.copyWith(
+                  color: fgColor,
+                  fontWeight: FontWeight.bold,
                 ),
-                if (hasMultiple) ...[
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.arrow_drop_down,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ],
-              ],
+              ),
+            ),
+            if (hasMultiple) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.arrow_drop_down,
+                color: fgColor,
+                size: 18,
+              ),
+            ],
+          ],
+        );
+
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1.0,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _showApartmentSelectionSheet(
+                context,
+                ref,
+                apartments,
+                selectedId,
+              ),
+              child: onDarkBackground
+                  ? AppGlassCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      borderRadius: AppRadius.rFull,
+                      opacity: 0.2,
+                      blur: 8.0,
+                      borderColor: chipBorderColor,
+                      child: chipContent,
+                    )
+                  : Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: chipBgColor,
+                        borderRadius: AppRadius.rFull,
+                        border: Border.all(color: chipBorderColor),
+                      ),
+                      child: chipContent,
+                    ),
             ),
           ),
         );

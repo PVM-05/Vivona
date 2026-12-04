@@ -15,6 +15,7 @@ import '../../../core/widgets/app_snack_bar.dart';
 import '../../../data/models/parcel_model.dart';
 import '../../../data/models/visitor_pass_model.dart';
 import '../../../data/providers/auth_provider.dart';
+import '../widgets/apartment_switcher_chip.dart';
 import '../../../data/providers/front_desk_provider.dart';
 import '../../../data/providers/resident_apartment_provider.dart';
 import '../widgets/create_visitor_pass_sheet.dart';
@@ -121,6 +122,12 @@ class _ResidentVisitorParcelScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text('Đón Khách & Bưu Kiện'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ApartmentSwitcherChip(onDarkBackground: false),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: colorScheme.primary,

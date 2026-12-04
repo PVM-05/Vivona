@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/permissions.dart';
@@ -16,6 +16,7 @@ import '../../../core/widgets/app_error_card.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_skeleton_shimmer.dart';
 import '../../../core/widgets/app_snack_bar.dart';
+import '../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../core/widgets/role_guard.dart';
 import '../../../data/providers/accounting_providers.dart';
 import '../../../data/providers/accounting_workstation_provider.dart';
@@ -33,13 +34,19 @@ class AccountingWebWorkstationScreen extends ConsumerStatefulWidget {
 class _AccountingWebWorkstationScreenState
     extends ConsumerState<AccountingWebWorkstationScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  InvoiceTableRowItem? _drawerInvoice;
   int? _sortColumnIndex;
   bool _sortAscending = true;
   int _currentTab = 0; // 0: Sổ công nợ, 1: Đối soát SePay
+  int _currentPage = 0;
+  static const int _pageSize = 25;
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -167,10 +174,30 @@ class _AccountingWebWorkstationScreenState
 
     return RoleGuard(
       permission: AppPermissions.accountingWorkstation,
-      child: Scaffold(
-        appBar: Navigator.of(context).canPop()
-            ? AppBar(title: const Text('Bàn Kế Toán & Đối Soát'))
-            : null,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.slash): () {
+            _searchFocusNode.requestFocus();
+          },
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+            _searchFocusNode.requestFocus();
+          },
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) {
+              Navigator.of(context).maybePop();
+            } else if (selectedIds.isNotEmpty) {
+              ref.read(selectedInvoiceIdsProvider.notifier).clear();
+            }
+          },
+        },
+        child: Scaffold(
+          key: _scaffoldKey,
+          endDrawer: _drawerInvoice != null
+              ? _buildInvoiceDetailDrawer(context, _drawerInvoice!)
+              : null,
+          appBar: Navigator.of(context).canPop()
+              ? AppBar(title: const Text('Bàn Kế Toán & Đối Soát'))
+              : null,
         body: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(accountingWorkstationRawInvoicesProvider);
@@ -210,7 +237,8 @@ class _AccountingWebWorkstationScreenState
                   // Chế độ Đối Soát SePay & Giao dịch chưa khớp
                   const AccountingSepayReconciliationView(),
                 ],
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -506,7 +534,8 @@ class _AccountingWebWorkstationScreenState
 
           final searchField = AppSearchField(
             controller: _searchController,
-            hintText: 'Tìm theo mã căn hộ, tên cư dân hoặc mã VietQR...',
+            focusNode: _searchFocusNode,
+            hintText: 'Tìm theo mã căn hộ, tên cư dân hoặc mã VietQR (nhấn /)...',
             padding: EdgeInsets.zero,
             onChanged: (val) {
               ref.read(accountingWorkstationFilterProvider.notifier).state =
@@ -742,31 +771,41 @@ class _AccountingWebWorkstationScreenState
           }
 
           final sortedRows = _getSortedRows(rows);
+          final totalPages =
+              sortedRows.isEmpty ? 1 : (sortedRows.length / _pageSize).ceil();
+          final safePage = _currentPage.clamp(0, totalPages - 1);
+          final startIndex = safePage * _pageSize;
+          final pagedRows = sortedRows
+              .skip(startIndex)
+              .take(_pageSize)
+              .toList();
 
-          return ClipRRect(
-            borderRadius: AppRadius.r12,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 900),
-                child: DataTable(
-                  sortColumnIndex: _sortColumnIndex,
-                  sortAscending: _sortAscending,
-                  headingRowColor: WidgetStateProperty.all(
-                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                  ),
-                  dataRowMinHeight: 56,
-                  dataRowMaxHeight: 68,
-                  showCheckboxColumn: true,
-                  onSelectAll: (val) {
-                    if (val == true) {
-                      ref
-                          .read(selectedInvoiceIdsProvider.notifier)
-                          .selectAll(sortedRows.map((e) => e.id));
-                    } else {
-                      ref.read(selectedInvoiceIdsProvider.notifier).clear();
-                    }
-                  },
+          return Column(
+            children: [
+              ClipRRect(
+                borderRadius: AppRadius.r12,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 900),
+                    child: DataTable(
+                      sortColumnIndex: _sortColumnIndex,
+                      sortAscending: _sortAscending,
+                      headingRowColor: WidgetStateProperty.all(
+                        colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                      ),
+                      dataRowMinHeight: 56,
+                      dataRowMaxHeight: 68,
+                      showCheckboxColumn: true,
+                      onSelectAll: (val) {
+                        if (val == true) {
+                          ref
+                              .read(selectedInvoiceIdsProvider.notifier)
+                              .selectAll(sortedRows.map((e) => e.id));
+                        } else {
+                          ref.read(selectedInvoiceIdsProvider.notifier).clear();
+                        }
+                      },
                   columns: [
                     DataColumn(
                       label: Text(
@@ -840,7 +879,7 @@ class _AccountingWebWorkstationScreenState
                       onSort: _handleSort,
                     ),
                   ],
-                  rows: sortedRows.map((row) {
+                  rows: pagedRows.map((row) {
                     final isRowSelected = selectedIds.contains(row.id);
 
                     return DataRow(
@@ -852,14 +891,39 @@ class _AccountingWebWorkstationScreenState
                       },
                       cells: [
                         DataCell(
-                          Text(
-                            row.apartmentCode,
-                            style: context.bodyMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                )
-                                .tabularFigures(),
+                          InkWell(
+                            onTap: () {
+                              setState(() => _drawerInvoice = row);
+                              _scaffoldKey.currentState?.openEndDrawer();
+                            },
+                            borderRadius: AppRadius.r6,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    row.apartmentCode,
+                                    style: context.bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colorScheme.primary,
+                                          decoration: TextDecoration.underline,
+                                        )
+                                        .tabularFigures(),
+                                  ),
+                                  AppSpacing.w4,
+                                  Icon(
+                                    Icons.open_in_new,
+                                    size: 14,
+                                    color: colorScheme.primary,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                         DataCell(Text(row.residentName)),
@@ -924,6 +988,14 @@ class _AccountingWebWorkstationScreenState
                 ),
               ),
             ),
+          ),
+              AppTablePaginationBar(
+                currentPage: safePage,
+                pageSize: _pageSize,
+                totalItems: sortedRows.length,
+                onPageChanged: (page) => setState(() => _currentPage = page),
+              ),
+            ],
           );
         },
       ),
@@ -969,6 +1041,116 @@ class _AccountingWebWorkstationScreenState
           color: fg,
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+
+  Widget _buildInvoiceDetailDrawer(
+    BuildContext context,
+    InvoiceTableRowItem row,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    return Drawer(
+      width: 400,
+      child: SafeArea(
+        child: Padding(
+          padding: AppSpacing.p24,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Chi tiết hóa đơn ${row.apartmentCode}',
+                      style: context.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.close),
+                    tooltip: 'Đóng ngăn chi tiết',
+                  ),
+                ],
+              ),
+              const Divider(),
+              AppSpacing.h12,
+              _drawerInfoRow(context, 'Căn hộ', row.apartmentCode),
+              _drawerInfoRow(context, 'Cư dân', row.residentName),
+              _drawerInfoRow(context, 'Kỳ thu', row.period),
+              _drawerInfoRow(context, 'Tổng tiền', row.formattedAmount),
+              _drawerInfoRow(context, 'Hạn nộp', row.formattedDueDate),
+              _drawerInfoRow(context, 'Ngày nộp / thu', row.formattedPaidAt),
+              _drawerInfoRow(context, 'Mã VietQR', row.vietQrCode),
+              AppSpacing.h12,
+              Row(
+                children: [
+                  Text(
+                    'Trạng thái: ',
+                    style: context.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                  _buildStatusChip(context, row.status, row.displayStatus),
+                ],
+              ),
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: () {
+                    ref
+                        .read(selectedInvoiceIdsProvider.notifier)
+                        .toggle(row.id);
+                    Navigator.of(context).maybePop();
+                  },
+                  icon: const Icon(Icons.check_box_outlined),
+                  label: Text(
+                    ref.read(selectedInvoiceIdsProvider).contains(row.id)
+                        ? 'Bỏ chọn dòng này'
+                        : 'Chọn dòng để thao tác hàng loạt',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _drawerInfoRow(BuildContext context, String label, String value) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: context.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: context.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w600)
+                  .tabularFigures(),
+            ),
+          ),
+        ],
       ),
     );
   }

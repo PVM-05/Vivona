@@ -1,3 +1,4 @@
+import '../../../core/widgets/lazy_indexed_stack.dart';
 import '../../../core/widgets/sync_status_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -271,7 +272,7 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
         children: [
           const SyncStatusBar(),
           Expanded(
-            child: IndexedStack(
+            child: LazyIndexedStack(
               index: _selectedIndex,
               children: [
                 _buildDashboard(),
@@ -321,19 +322,26 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
     final personalization = ref.watch(homePersonalizationProvider);
     final fullName = user?.fullName ?? 'Cư dân';
 
-    return RefreshIndicator(
-      color: AppTheme.primary,
-      onRefresh: () async {
-        HapticFeedback.lightImpact();
-        ref.invalidate(residentInvoicePaginatedProvider);
-        ref.invalidate(residentInvoiceProvider);
-        ref.invalidate(residentUnpaidInvoicesProvider);
-        ref.invalidate(residentIssuePaginatedProvider);
-        ref.invalidate(residentIssueProvider);
-        ref.invalidate(residentUtilityConsumptionHistoryProvider);
-        ref.invalidate(announcementsStreamProvider);
-      },
-      child: CustomScrollView(
+    return Column(
+      children: [
+        const SafeArea(
+          bottom: false,
+          child: StickyEmergencyBar(),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            color: AppTheme.primary,
+            onRefresh: () async {
+              HapticFeedback.lightImpact();
+              ref.invalidate(residentInvoicePaginatedProvider);
+              ref.invalidate(residentInvoiceProvider);
+              ref.invalidate(residentUnpaidInvoicesProvider);
+              ref.invalidate(residentIssuePaginatedProvider);
+              ref.invalidate(residentIssueProvider);
+              ref.invalidate(residentUtilityConsumptionHistoryProvider);
+              ref.invalidate(announcementsStreamProvider);
+            },
+            child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
@@ -515,7 +523,6 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const StickyEmergencyBar(),
                                   const EquipmentInterruptionBanner(),
                                   if (!isIssuePriority) ...[
                                     AppSpacing.h16,
@@ -542,7 +549,6 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const StickyEmergencyBar(),
                           const EquipmentInterruptionBanner(),
                           if (personalization.showMeterReadingReminder) ...[
                             const MeterReadingReminderBanner(),
@@ -568,6 +574,11 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                               extra: 1,
                             ),
                           ),
+                          AppSpacing.h20,
+                          ResidentHomeAnnouncementsCard(
+                            announcementsAsync: announcementsAsync,
+                            onRetry: () => ref.invalidate(announcementsStreamProvider),
+                          ),
                           AppSpacing.h24,
                           if (isIssuePriority) ...[
                             ResidentHomeLatestIssueCard(
@@ -592,11 +603,6 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                               onRetry: () => ref.invalidate(residentIssueProvider),
                             ),
                           ],
-                          AppSpacing.h24,
-                          ResidentHomeAnnouncementsCard(
-                            announcementsAsync: announcementsAsync,
-                            onRetry: () => ref.invalidate(announcementsStreamProvider),
-                          ),
                           AppSpacing.h40,
                         ],
                       );
@@ -608,6 +614,9 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
           ),
         ],
       ),
+    ),
+    ),
+      ],
     );
   }
 }

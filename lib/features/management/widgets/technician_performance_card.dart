@@ -72,9 +72,12 @@ class TechnicianPerformanceCard extends ConsumerWidget {
           final avgHours = resolved.isNotEmpty ? totalHours / resolved.length : 0.0;
 
           final allRatings = ratingsAsync.valueOrNull ?? [];
-          final techRatings = allRatings.where((r) {
-            return staffIssues.any((issue) => issue.id == r.issueReportId);
-          }).toList();
+          final staffIssueIds = {
+            for (final issue in staffIssues) issue.id,
+          };
+          final techRatings = allRatings
+              .where((r) => staffIssueIds.contains(r.issueReportId))
+              .toList();
 
           final double avgRating = techRatings.isNotEmpty
               ? techRatings.map((r) => r.overallRating).reduce((a, b) => a + b) / techRatings.length
@@ -99,7 +102,7 @@ class TechnicianPerformanceCard extends ConsumerWidget {
         final theme = Theme.of(context);
         final isDark = theme.brightness == Brightness.dark;
         final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-        final cardHeight = (118.0 * textScale).clamp(118.0, 165.0);
+        final cardHeight = (132.0 * textScale).clamp(132.0, 180.0);
         final itemBgColor = isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade50;
         final itemBorderColor = isDark ? theme.dividerColor.withValues(alpha: 0.15) : Colors.grey.shade200;
 
@@ -191,8 +194,10 @@ class TechnicianPerformanceCard extends ConsumerWidget {
                               ],
                             ],
                           ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            runSpacing: 6,
+                            spacing: 12,
                             children: [
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

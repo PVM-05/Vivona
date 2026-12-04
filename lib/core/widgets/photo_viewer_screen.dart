@@ -43,7 +43,11 @@ class PhotoViewerScreen extends StatelessWidget {
             itemCount: resolvedUrls.length,
             builder: (context, index) {
               return PhotoViewGalleryPageOptions(
-                imageProvider: NetworkImage(resolvedUrls[index]),
+                imageProvider: ResizeImage.resizeIfNeeded(
+                  2048,
+                  null,
+                  NetworkImage(resolvedUrls[index]),
+                ),
                 initialScale: PhotoViewComputedScale.contained,
                 minScale: PhotoViewComputedScale.contained * 0.8,
                 maxScale: PhotoViewComputedScale.covered * 3,

@@ -17,6 +17,7 @@ import '../../../data/models/amenity_booking_model.dart';
 import '../../../data/models/building_amenity_model.dart';
 import '../../../data/providers/amenity_booking_provider.dart';
 import '../../../data/providers/handbook_provider.dart';
+import '../widgets/apartment_switcher_chip.dart';
 
 /// Màn hình Quản lý & Đặt lịch Tiện ích chung dành cho Cư dân.
 /// - Tab 1: Danh mục tiện ích (Hồ bơi, BBQ, Sân tennis, Phòng gym...) kèm giờ mở cửa, sức chứa và nút đặt lịch.
@@ -60,6 +61,12 @@ class _ResidentAmenitiesScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tiện Ích Tòa Nhà'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ApartmentSwitcherChip(onDarkBackground: false),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: colorScheme.primary,

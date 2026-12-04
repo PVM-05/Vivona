@@ -5,9 +5,10 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../../data/models/issue_model.dart';
 
-class ManagementIssueDesktopTable extends StatelessWidget {
+class ManagementIssueDesktopTable extends StatefulWidget {
   final List<IssueModel> issues;
   final void Function(IssueModel issue) onAutoAssignAi;
   final void Function(IssueModel issue) onAssignStaff;
@@ -24,7 +25,23 @@ class ManagementIssueDesktopTable extends StatelessWidget {
   });
 
   @override
+  State<ManagementIssueDesktopTable> createState() =>
+      _ManagementIssueDesktopTableState();
+}
+
+class _ManagementIssueDesktopTableState
+    extends State<ManagementIssueDesktopTable> {
+  int _currentPage = 0;
+  static const int _pageSize = 25;
+
+  @override
   Widget build(BuildContext context) {
+    final issues = widget.issues;
+    final totalPages =
+        issues.isEmpty ? 1 : (issues.length / _pageSize).ceil();
+    final safePage = _currentPage.clamp(0, totalPages - 1);
+    final pagedIssues =
+        issues.skip(safePage * _pageSize).take(_pageSize).toList();
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -35,11 +52,13 @@ class ManagementIssueDesktopTable extends StatelessWidget {
 
     return AppCard(
       padding: EdgeInsets.zero,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 1000),
-          child: DataTable(
+      child: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 1000),
+              child: DataTable(
             columnSpacing: 16,
             horizontalMargin: 16,
             headingRowColor: WidgetStateProperty.all(
@@ -89,7 +108,7 @@ class ManagementIssueDesktopTable extends StatelessWidget {
                 ),
               ),
             ],
-            rows: issues.map((issue) {
+            rows: pagedIssues.map((issue) {
               final isHighPriority = issue.priority == 'high';
               final isMediumPriority = issue.priority == 'medium';
               final priorityColor = isHighPriority
@@ -303,7 +322,7 @@ class ManagementIssueDesktopTable extends StatelessWidget {
                               color: secondaryColor,
                             ),
                             tooltip: 'Gán theo AI',
-                            onPressed: () => onAutoAssignAi(issue),
+                            onPressed: () => widget.onAutoAssignAi(issue),
                           ),
                           IconButton(
                             constraints: const BoxConstraints(
@@ -316,7 +335,7 @@ class ManagementIssueDesktopTable extends StatelessWidget {
                               color: colorScheme.primary,
                             ),
                             tooltip: 'Phân công',
-                            onPressed: () => onAssignStaff(issue),
+                            onPressed: () => widget.onAssignStaff(issue),
                           ),
                         ] else if (issue.status == 'in_progress') ...[
                           IconButton(
@@ -330,7 +349,7 @@ class ManagementIssueDesktopTable extends StatelessWidget {
                               color: successColor,
                             ),
                             tooltip: 'Nghiệm thu & Vật tư',
-                            onPressed: () => onResolve(issue),
+                            onPressed: () => widget.onResolve(issue),
                           ),
                         ],
                         IconButton(
@@ -344,7 +363,7 @@ class ManagementIssueDesktopTable extends StatelessWidget {
                             color: colorScheme.onSurfaceVariant,
                           ),
                           tooltip: 'Chi tiết',
-                          onPressed: () => onOpenDetail(issue),
+                          onPressed: () => widget.onOpenDetail(issue),
                         ),
                       ],
                     ),
@@ -354,6 +373,14 @@ class ManagementIssueDesktopTable extends StatelessWidget {
             }).toList(),
           ),
         ),
+      ),
+          AppTablePaginationBar(
+            currentPage: safePage,
+            pageSize: _pageSize,
+            totalItems: issues.length,
+            onPageChanged: (page) => setState(() => _currentPage = page),
+          ),
+        ],
       ),
     );
   }

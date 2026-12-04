@@ -14,7 +14,7 @@ final debtRiskSearchQueryProvider = StateProvider<String>((ref) => '');
 
 /// Radar dữ liệu nợ xấu thời gian thực của tòa nhà
 final buildingDebtRadarProvider =
-    FutureProvider.family<DebtRadarDataModel, String>((ref, buildingId) async {
+    FutureProvider.autoDispose.family<DebtRadarDataModel, String>((ref, buildingId) async {
   if (buildingId.trim().isEmpty) {
     return const DebtRadarDataModel(
       buildingId: '',
@@ -35,7 +35,7 @@ final buildingDebtRadarProvider =
 
 /// Danh sách căn hộ đã được lọc theo filter và search query
 final filteredDebtRiskApartmentsProvider =
-    Provider.family<List<DebtRiskScoreModel>, String>((ref, buildingId) {
+    Provider.autoDispose.family<List<DebtRiskScoreModel>, String>((ref, buildingId) {
   final radarAsync = ref.watch(buildingDebtRadarProvider(buildingId));
   final filter = ref.watch(debtRiskFilterProvider);
   final query = ref.watch(debtRiskSearchQueryProvider).trim().toLowerCase();

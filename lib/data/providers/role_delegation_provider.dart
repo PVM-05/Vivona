@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/role_delegation_model.dart';
 import 'management_provider.dart';
@@ -31,11 +32,16 @@ final activeDelegationsProvider = StreamProvider.autoDispose<List<String>>((ref)
   }
 
   // Phát giá trị ngay khi khởi tạo
-  yield await getActiveRoles();
+  var lastRoles = await getActiveRoles();
+  yield lastRoles;
 
-  // Phát lại định kỳ mỗi 30 giây
+  // Phát lại định kỳ mỗi 30 giây, chỉ emit khi danh sách quyền thực sự thay đổi
   final ticker = Stream.periodic(const Duration(seconds: 30), (_) => null);
   await for (final _ in ticker) {
-    yield await getActiveRoles();
+    final nextRoles = await getActiveRoles();
+    if (!listEquals(lastRoles, nextRoles)) {
+      lastRoles = nextRoles;
+      yield nextRoles;
+    }
   }
 });

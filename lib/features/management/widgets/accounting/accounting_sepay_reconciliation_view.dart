@@ -10,6 +10,7 @@ import '../../../../core/utils/action_runner.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_error_card.dart';
 import '../../../../core/widgets/app_skeleton_shimmer.dart';
+import '../../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../../data/models/payment_transaction_model.dart';
 import '../../../../data/providers/accounting_workstation_provider.dart';
 import '../../../../data/providers/management_provider.dart';
@@ -121,10 +122,14 @@ Future<void> showManualMatchTransactionDialog(
           .where((inv) => inv.status != 'paid' && inv.status != 'cancelled')
           .toList()
         ..sort((a, b) {
+          final aExact = (a.totalAmount - tx.amount).abs() < 1;
+          final bExact = (b.totalAmount - tx.amount).abs() < 1;
+          if (aExact != bExact) return aExact ? -1 : 1;
           final diffA = (a.totalAmount - tx.amount).abs();
           final diffB = (b.totalAmount - tx.amount).abs();
           return diffA.compareTo(diffB);
         });
+  final cappedUnpaidInvoices = unpaidInvoices.take(100).toList();
 
   String? selectedInvoiceId =
       unpaidInvoices.isNotEmpty ? unpaidInvoices.first.id : null;
@@ -223,7 +228,7 @@ Future<void> showManualMatchTransactionDialog(
                           vertical: 10,
                         ),
                       ),
-                      items: unpaidInvoices.map((inv) {
+                      items: cappedUnpaidInvoices.map((inv) {
                         final aptCode = inv.apartment?.code ?? inv.apartmentId;
                         final isExactAmount =
                             (inv.totalAmount - tx.amount).abs() < 1;
@@ -295,11 +300,21 @@ Future<void> showManualMatchTransactionDialog(
 }
 
 /// Tab Đối soát SePay / VietQR và xử lý giao dịch chưa khớp cú pháp.
-class AccountingSepayReconciliationView extends ConsumerWidget {
+class AccountingSepayReconciliationView extends ConsumerStatefulWidget {
   const AccountingSepayReconciliationView({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AccountingSepayReconciliationView> createState() =>
+      _AccountingSepayReconciliationViewState();
+}
+
+class _AccountingSepayReconciliationViewState
+    extends ConsumerState<AccountingSepayReconciliationView> {
+  int _currentPage = 0;
+  static const int _pageSize = 25;
+
+  @override
+  Widget build(BuildContext context) {
     final txsAsync = ref.watch(paymentTransactionsProvider);
     final currencyFormat = NumberFormat.currency(
       locale: 'vi_VN',
@@ -333,6 +348,13 @@ class AccountingSepayReconciliationView extends ConsumerWidget {
         final totalTxs = sepayTxs.length;
         final autoPaidTxs = sepayTxs.where((t) => t.isSuccess).length;
         final unmatchedTxs = sepayTxs.where((t) => t.isUnmatched).length;
+        final totalPages =
+            sepayTxs.isEmpty ? 1 : (sepayTxs.length / _pageSize).ceil();
+        final safePage = _currentPage.clamp(0, totalPages - 1);
+        final pagedTxs = sepayTxs
+            .skip(safePage * _pageSize)
+            .take(_pageSize)
+            .toList();
         final totalAmount = sepayTxs
             .where((t) => t.isSuccess)
             .fold<double>(0.0, (sum, t) => sum + t.amount);
@@ -512,7 +534,7 @@ class AccountingSepayReconciliationView extends ConsumerWidget {
                                 ),
                               ),
                             ],
-                            rows: sepayTxs.map((tx) {
+                            rows: pagedTxs.map((tx) {
                               final statusColor = tx.isSuccess
                                   ? successColor
                                   : (tx.isUnmatched
@@ -621,6 +643,12 @@ class AccountingSepayReconciliationView extends ConsumerWidget {
                         ),
                       ),
                     ),
+            ),
+            AppTablePaginationBar(
+              currentPage: safePage,
+              pageSize: _pageSize,
+              totalItems: sepayTxs.length,
+              onPageChanged: (page) => setState(() => _currentPage = page),
             ),
           ],
         );

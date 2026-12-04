@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/supabase_config.dart';
 
 /// Stream lắng nghe thay đổi các mục chi phí (invoice_items) theo mã hóa đơn
-final invoiceItemsStreamProvider = StreamProvider.family<List<Map<String, dynamic>>, String>((ref, invoiceId) {
+final invoiceItemsStreamProvider =
+    StreamProvider.autoDispose.family<List<Map<String, dynamic>>, String>((ref, invoiceId) {
   return SupabaseConfig.client
       .from('invoice_items')
       .stream(primaryKey: ['id'])
@@ -11,7 +12,8 @@ final invoiceItemsStreamProvider = StreamProvider.family<List<Map<String, dynami
 
 /// Provider tải chi tiết danh sách các mục chi phí của một hóa đơn
 /// Dùng chung trung lập cho cả màn hình Cư dân và Ban Quản lý (xem / sửa hóa đơn)
-final invoiceItemsDetailProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, invoiceId) async {
+final invoiceItemsDetailProvider =
+    FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>((ref, invoiceId) async {
   final response = await SupabaseConfig.client
       .from('invoice_items')
       .select()

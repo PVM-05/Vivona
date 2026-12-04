@@ -44,7 +44,6 @@ final accountingWorkstationRowsProvider =
     Provider<AsyncValue<List<InvoiceTableRowItem>>>((ref) {
   final rawInvoicesAsync = ref.watch(accountingWorkstationRawInvoicesProvider);
   final filter = ref.watch(accountingWorkstationFilterProvider);
-  final selectedIds = ref.watch(selectedInvoiceIdsProvider);
   final residents = ref.watch(residentsProvider).valueOrNull ?? const [];
 
   final residentNameByApartmentId = <String, String>{};
@@ -63,11 +62,10 @@ final accountingWorkstationRowsProvider =
 
   return rawInvoicesAsync.whenData((invoices) {
     final rows = invoices.map((inv) {
-      final isSelected = selectedIds.contains(inv.id);
       return InvoiceTableRowItem.fromInvoice(
         inv,
         residentName: residentNameByApartmentId[inv.apartmentId] ?? 'Cư dân căn hộ',
-        isSelected: isSelected,
+        isSelected: false,
       );
     }).where((item) => filter.matches(item)).toList();
 

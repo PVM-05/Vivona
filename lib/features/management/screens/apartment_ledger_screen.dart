@@ -67,10 +67,15 @@ class _ApartmentLedgerScreenState extends ConsumerState<ApartmentLedgerScreen> {
           constraints: const BoxConstraints(maxWidth: 1000),
           child: RefreshIndicator(
             onRefresh: () async => _refreshAll(),
-            child: ListView(
+            child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: AppSpacing.p16,
-              children: [
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                 // Header căn hộ & Sổ phụ
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -217,38 +222,64 @@ class _ApartmentLedgerScreenState extends ConsumerState<ApartmentLedgerScreen> {
                   ),
                 ),
                 AppSpacing.h8,
-
-                entriesAsync.when(
-                  data: (entries) {
-                    if (entries.isEmpty) {
-                      return const AppCard(
-                        padding: AppSpacing.p24,
-                        child: AppEmptyState(
-                          icon: Icons.receipt_long_outlined,
-                          title: 'Chưa có phát sinh bút toán',
-                          description:
-                              'Chưa có phát sinh bút toán sổ cái cho căn hộ này.',
-                        ),
-                      );
-                    }
-
-                    return Column(
-                      children: entries
-                          .map((entry) => _buildLedgerItemCard(context, entry))
-                          .toList(),
-                    );
-                  },
-                  loading: () => Padding(
-                    padding: AppSpacing.p8,
-                    child: AppSkeletonShimmer.cardList(
-                      count: 3,
-                      itemHeight: 110,
+                      ],
                     ),
                   ),
-                  error: (err, _) => AppErrorCard(
-                    error: err,
-                    onRetry: _refreshAll,
-                  ),
+                ),
+                ...entriesAsync.when(
+                  data: (entries) {
+                    if (entries.isEmpty) {
+                      return [
+                        const SliverPadding(
+                          padding: AppSpacing.p16,
+                          sliver: SliverToBoxAdapter(
+                            child: AppCard(
+                              padding: AppSpacing.p24,
+                              child: AppEmptyState(
+                                icon: Icons.receipt_long_outlined,
+                                title: 'Chưa có phát sinh bút toán',
+                                description:
+                                    'Chưa có phát sinh bút toán sổ cái cho căn hộ này.',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ];
+                    }
+
+                    return [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        sliver: SliverList.builder(
+                          itemCount: entries.length,
+                          itemBuilder: (ctx, index) =>
+                              _buildLedgerItemCard(ctx, entries[index]),
+                        ),
+                      ),
+                    ];
+                  },
+                  loading: () => [
+                    SliverPadding(
+                      padding: AppSpacing.p16,
+                      sliver: SliverToBoxAdapter(
+                        child: AppSkeletonShimmer.cardList(
+                          count: 3,
+                          itemHeight: 110,
+                        ),
+                      ),
+                    ),
+                  ],
+                  error: (err, _) => [
+                    SliverPadding(
+                      padding: AppSpacing.p16,
+                      sliver: SliverToBoxAdapter(
+                        child: AppErrorCard(
+                          error: err,
+                          onRetry: _refreshAll,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

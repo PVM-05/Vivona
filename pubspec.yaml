@@ -86,6 +86,8 @@ dependencies:
 
   image_picker: ^1.2.3
 
+  cached_network_image: ^3.4.1
+
   logger: ^2.7.0
 
   timeago: ^3.7.1

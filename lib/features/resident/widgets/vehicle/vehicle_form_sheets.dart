@@ -327,6 +327,8 @@ Future<void> showAddVehicleSheet({
                               final picked = await picker.pickImage(
                                 source: source,
                                 imageQuality: 85,
+                                maxWidth: 1600,
+                                maxHeight: 1600,
                               );
                               if (picked != null) {
                                 setModalState(() {

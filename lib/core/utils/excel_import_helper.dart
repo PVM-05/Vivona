@@ -2,8 +2,51 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:excel/excel.dart';
 import '../../data/models/batch_import_model.dart';
+import 'background_worker.dart';
 
 class ExcelImportHelper {
+  /// Chạy thẩm định danh sách Căn hộ trên background isolate (non-blocking UI)
+  static Future<BatchImportResultModel<ApartmentImportItem>>
+      parseAndValidateApartmentsAsync(
+    Uint8List bytes, {
+    String? fileName,
+  }) {
+    return runInBackground(
+      () => parseAndValidateApartments(bytes, fileName: fileName),
+    );
+  }
+
+  /// Chạy thẩm định danh sách Cư dân trên background isolate (non-blocking UI)
+  static Future<BatchImportResultModel<ResidentImportItem>>
+      parseAndValidateResidentsAsync(
+    Uint8List bytes, {
+    String? fileName,
+    Set<String>? existingApartmentCodes,
+  }) {
+    return runInBackground(
+      () => parseAndValidateResidents(
+        bytes,
+        fileName: fileName,
+        existingApartmentCodes: existingApartmentCodes,
+      ),
+    );
+  }
+
+  /// Chạy thẩm định danh sách Chỉ số điện nước trên background isolate (non-blocking UI)
+  static Future<BatchImportResultModel<MeterReadingImportItem>>
+      parseAndValidateMeterReadingsAsync(
+    Uint8List bytes, {
+    String? fileName,
+    Set<String>? existingApartmentCodes,
+  }) {
+    return runInBackground(
+      () => parseAndValidateMeterReadings(
+        bytes,
+        fileName: fileName,
+        existingApartmentCodes: existingApartmentCodes,
+      ),
+    );
+  }
   /// Regex chuẩn theo coding-rules.md: Block + Tầng 2 chữ số + Phòng 2 chữ số (VD: A0110, B0205)
   static final RegExp apartmentCodeRegex = RegExp(r'^[A-Za-z]+[0-9]{4}$');
   static final RegExp phoneRegex = RegExp(r'^(03|05|07|08|09)[0-9]{8}$');

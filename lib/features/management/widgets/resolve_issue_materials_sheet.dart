@@ -53,7 +53,12 @@ class _ResolveIssueMaterialsSheetState extends ConsumerState<ResolveIssueMateria
 
   Future<void> _pickProofImages() async {
     try {
-      final picked = await _picker.pickMultiImage(imageQuality: 75);
+      final picked = await _picker.pickMultiImage(
+        imageQuality: 75,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        limit: 5,
+      );
       if (picked.isNotEmpty) {
         setState(() {
           _proofFiles.addAll(picked.map((x) => File(x.path)));

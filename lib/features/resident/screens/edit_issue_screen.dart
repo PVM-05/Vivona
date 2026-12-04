@@ -68,6 +68,8 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
         imageQuality: 80,
+        maxWidth: 1600,
+        maxHeight: 1600,
       );
       if (image != null) {
         setState(() {
@@ -79,6 +81,8 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
         final XFile? image = await _picker.pickImage(
           source: ImageSource.gallery,
           imageQuality: 80,
+          maxWidth: 1600,
+          maxHeight: 1600,
         );
         if (image != null) {
           setState(() {
@@ -89,6 +93,8 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
         final List<XFile> images = await _picker.pickMultiImage(
           limit: remaining,
           imageQuality: 80,
+          maxWidth: 1600,
+          maxHeight: 1600,
         );
         if (images.isNotEmpty) {
           setState(() {

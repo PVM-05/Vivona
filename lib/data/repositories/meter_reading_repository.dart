@@ -61,10 +61,9 @@ class MeterReadingRepository {
     try {
       final file = File(imagePath);
       if (await file.exists()) {
-        final bytes = await file.readAsBytes();
-        await _client.storage.from('meter-readings').uploadBinary(
+        await _client.storage.from('meter-readings').upload(
           fileName,
-          bytes,
+          file,
           fileOptions: FileOptions(contentType: 'image/$validExt', upsert: true),
         );
         return _client.storage.from('meter-readings').getPublicUrl(fileName);

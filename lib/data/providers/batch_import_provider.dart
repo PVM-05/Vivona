@@ -139,20 +139,23 @@ class BatchImportNotifier extends StateNotifier<BatchImportState> {
       BatchImportResultModel validationResult;
       switch (state.selectedType) {
         case BatchImportType.apartments:
-          validationResult = ExcelImportHelper.parseAndValidateApartments(
+          validationResult =
+              await ExcelImportHelper.parseAndValidateApartmentsAsync(
             bytes,
             fileName: fileName,
           );
           break;
         case BatchImportType.residents:
-          validationResult = ExcelImportHelper.parseAndValidateResidents(
+          validationResult =
+              await ExcelImportHelper.parseAndValidateResidentsAsync(
             bytes,
             fileName: fileName,
             existingApartmentCodes: existingCodes,
           );
           break;
         case BatchImportType.meterReadings:
-          validationResult = ExcelImportHelper.parseAndValidateMeterReadings(
+          validationResult =
+              await ExcelImportHelper.parseAndValidateMeterReadingsAsync(
             bytes,
             fileName: fileName,
             existingApartmentCodes: existingCodes,

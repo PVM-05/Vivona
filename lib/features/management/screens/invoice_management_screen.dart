@@ -14,6 +14,7 @@ import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../core/widgets/role_guard.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 import '../../../data/models/invoice_model.dart';
@@ -45,6 +46,8 @@ class _InvoiceManagementScreenState
   String _statusFilter =
       'all'; // 'all', 'pending_confirmation', 'unpaid', 'paid'
   bool _isExporting = false;
+  int _currentPage = 0;
+  static const int _pageSize = 25;
 
   @override
   void dispose() {
@@ -396,6 +399,14 @@ class _InvoiceManagementScreenState
     final pendingConfirmColor = AppStatusColors.getPendingConfirmation(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    final totalPages =
+        filtered.isEmpty ? 1 : (filtered.length / _pageSize).ceil();
+    final safePage = _currentPage.clamp(0, totalPages - 1);
+    final pagedInvoices = filtered
+        .skip(safePage * _pageSize)
+        .take(_pageSize)
+        .toList();
+
     return RefreshIndicator(
       color: colorScheme.primary,
       onRefresh: () async {
@@ -476,7 +487,7 @@ class _InvoiceManagementScreenState
                       ),
                     ),
                   ],
-                  rows: filtered.map((invoice) {
+                  rows: pagedInvoices.map((invoice) {
                     final isPending = invoice.status == 'pending_confirmation';
                     final isOverdueUnpaid =
                         invoice.dueDate.isBefore(DateTime.now()) &&
@@ -660,6 +671,12 @@ class _InvoiceManagementScreenState
                 ),
               ),
             ),
+          ),
+          AppTablePaginationBar(
+            currentPage: safePage,
+            pageSize: _pageSize,
+            totalItems: filtered.length,
+            onPageChanged: (page) => setState(() => _currentPage = page),
           ),
         ],
       ),

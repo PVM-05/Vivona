@@ -6,6 +6,7 @@ import '../../core/services/push_notification_service.dart';
 import '../../core/security/mfa_service.dart';
 import '../../core/supabase_config.dart';
 import '../../core/sync/sync_providers.dart';
+import '../../core/widgets/app_storage_image.dart';
 import '../models/notification_model.dart';
 import '../models/user_model.dart';
 import '../repositories/auth_repository.dart';
@@ -146,6 +147,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     try {
       await _ref.read(offlineSyncManagerProvider).resetForSignOut();
     } catch (_) {}
+    AppStorageImage.clearCache();
   }
 
   Future<void> login(String email, String password) async {

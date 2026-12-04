@@ -13,6 +13,7 @@ import '../../../core/utils/app_haptics.dart';
 import '../../../core/widgets/adaptive_management_scaffold.dart';
 import '../../../core/widgets/building_switcher_dropdown.dart';
 import '../../../core/widgets/font_size_sheet.dart';
+import '../../../core/widgets/lazy_indexed_stack.dart';
 import '../../../core/widgets/maintenance_fund_card.dart';
 import '../../../core/widgets/pdpl_consent_dialog.dart';
 import '../../../core/widgets/sync_status_bar.dart';
@@ -379,11 +380,13 @@ class _ManagementHomeScreenState extends ConsumerState<ManagementHomeScreen> {
     final currentIndex = _selectedIndex < tabs.length ? _selectedIndex : 0;
     final roleColor = _getRoleBadgeColor(context, currentUser?.role ?? '');
 
+    final isDesktop = MediaQuery.sizeOf(context).width >= 900;
+
     return AdaptiveManagementScaffold(
       selectedIndex: currentIndex,
       onDestinationSelected: _onItemTapped,
       destinations: tabs.map((t) => t.adaptiveItem).toList(),
-      appBar: currentIndex == 0
+      appBar: !isDesktop && currentIndex == 0
           ? AppBar(
               title: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -629,12 +632,150 @@ class _ManagementHomeScreenState extends ConsumerState<ManagementHomeScreen> {
       ),
       body: Column(
         children: [
+          if (isDesktop)
+            _buildDesktopContextBar(
+              context,
+              currentUser: currentUser,
+              roleColor: roleColor,
+              canViewAuditTrail: canViewAuditTrail,
+              activeTabTitle: tabs[currentIndex].adaptiveItem.label,
+            ),
           const SyncStatusBar(),
           Expanded(
-            child: IndexedStack(
+            child: LazyIndexedStack(
               index: currentIndex,
               children: tabs.map((t) => t.screen).toList(),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopContextBar(
+    BuildContext context, {
+    required UserModel? currentUser,
+    required Color roleColor,
+    required bool canViewAuditTrail,
+    required String activeTabTitle,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
+
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Text(
+            activeTabTitle,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (currentUser != null) ...[
+            AppSpacing.w8,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: roleColor.withValues(alpha: isDark ? 0.2 : 0.14),
+                borderRadius: AppRadius.r12,
+                border: Border.all(color: roleColor.withValues(alpha: 0.45)),
+              ),
+              child: Text(
+                currentUser.roleDisplayName,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: roleColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+          const Spacer(),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 240),
+            child: const BuildingSwitcherDropdown(),
+          ),
+          AppSpacing.w8,
+          IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            tooltip: 'Hộp thư thông báo',
+            onPressed: () => context.push(AppRoutes.managementNotifications),
+            icon: Badge(
+              isLabelVisible: unreadNotifs > 0,
+              label: Text(unreadNotifs > 99 ? '99+' : '$unreadNotifs'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
+          if (canViewAuditTrail)
+            IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: 'Lịch sử hoạt động',
+              onPressed: () => context.push(AppRoutes.managementAuditTrail),
+              icon: const Icon(Icons.history),
+            ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.account_circle_outlined),
+            tooltip: 'Tài khoản & Cài đặt',
+            onSelected: (value) {
+              if (value == 'theme') {
+                showManagementThemeModeSheet(context, ref);
+              } else if (value == 'font') {
+                showFontSizeBottomSheet(context, ref);
+              } else if (value == 'mfa') {
+                showMfaManagementDialog(context, ref);
+              } else if (value == 'logout') {
+                _showLogoutDialog(context);
+              }
+            },
+            itemBuilder: (ctx) => [
+              const PopupMenuItem(
+                value: 'theme',
+                child: Row(
+                  children: [
+                    Icon(Icons.palette_outlined, size: 20),
+                    AppSpacing.w8,
+                    Text('Giao diện Sáng / Tối'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'font',
+                child: Row(
+                  children: [
+                    Icon(Icons.text_fields, size: 20),
+                    AppSpacing.w8,
+                    Text('Cỡ chữ hiển thị'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'mfa',
+                child: Row(
+                  children: [
+                    Icon(Icons.verified_user_outlined, size: 20),
+                    AppSpacing.w8,
+                    Text('Bảo mật 2 lớp (2FA)'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, size: 20, color: cs.error),
+                    AppSpacing.w8,
+                    Text('Đăng xuất', style: TextStyle(color: cs.error)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),

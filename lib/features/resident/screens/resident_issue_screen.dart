@@ -18,6 +18,7 @@ import '../../../core/widgets/app_error_card.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/adaptive_master_detail_layout.dart';
 import '../../../core/utils/app_haptics.dart';
+import '../widgets/apartment_switcher_chip.dart';
 import 'issue_detail_screen.dart';
 
 class ResidentIssueScreen extends ConsumerStatefulWidget {
@@ -35,7 +36,15 @@ class _ResidentIssueScreenState extends ConsumerState<ResidentIssueScreen> {
     final issueState = ref.watch(residentIssueProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Phản ánh sự cố')),
+      appBar: AppBar(
+        title: const Text('Phản ánh sự cố'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ApartmentSwitcherChip(onDarkBackground: false),
+          ),
+        ],
+      ),
       body: issueState.when(
         data: (issues) {
           return AdaptiveMasterDetailLayout<IssueModel>(

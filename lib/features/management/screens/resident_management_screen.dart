@@ -10,6 +10,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../core/widgets/role_guard.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 import '../../../data/models/apartment_model.dart';
@@ -39,6 +40,8 @@ class _ResidentManagementScreenState
   String _selectedRoleFilter = 'all';
   String _selectedStatusFilter = 'all';
   String _selectedApartmentFilter = 'all';
+  int _currentPage = 0;
+  static const int _pageSize = 25;
 
   @override
   void dispose() {
@@ -464,6 +467,13 @@ class _ResidentManagementScreenState
     final colorScheme = Theme.of(context).colorScheme;
     final successColor = AppTheme.getSemanticSuccess(context);
     final secondaryColor = AppTheme.getSemanticSecondary(context);
+    final totalPages =
+        residents.isEmpty ? 1 : (residents.length / _pageSize).ceil();
+    final safePage = _currentPage.clamp(0, totalPages - 1);
+    final pagedResidents = residents
+        .skip(safePage * _pageSize)
+        .take(_pageSize)
+        .toList();
 
     return RefreshIndicator(
       color: colorScheme.primary,
@@ -525,7 +535,7 @@ class _ResidentManagementScreenState
                       ),
                     ),
                   ],
-                  rows: residents.map((resident) {
+                  rows: pagedResidents.map((resident) {
                     final roleColor = getResidentRoleColor(
                       context,
                       resident.role,
@@ -678,6 +688,12 @@ class _ResidentManagementScreenState
                 ),
               ),
             ),
+          ),
+          AppTablePaginationBar(
+            currentPage: safePage,
+            pageSize: _pageSize,
+            totalItems: residents.length,
+            onPageChanged: (page) => setState(() => _currentPage = page),
           ),
         ],
       ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/utils/background_worker.dart';
 import '../models/user_model.dart';
 
 /// Interface nguồn dữ liệu phục vụ các quyền PDPL
@@ -100,29 +101,24 @@ class DataPrivacyService {
   Future<Map<String, dynamic>> exportUserData({
     required UserModel user,
   }) async {
-    // 1. Căn hộ
-    List<Map<String, dynamic>> apartments = [];
-    try {
-      apartments = await _source.fetchApartments(user.id);
-    } catch (e) {
-      debugPrint('Export apartments fallback: $e');
-    }
-
-    // 2. Phương tiện
-    List<Map<String, dynamic>> vehicles = [];
-    try {
-      vehicles = await _source.fetchVehicles(user.id);
-    } catch (e) {
-      debugPrint('Export vehicles fallback: $e');
-    }
-
-    // 3. Phản ánh
-    List<Map<String, dynamic>> issues = [];
-    try {
-      issues = await _source.fetchIssues(user.id);
-    } catch (e) {
-      debugPrint('Export issues fallback: $e');
-    }
+    // 1-3. Truy vấn song song Căn hộ, Phương tiện, Phản ánh với fallback an toàn từng nhánh
+    final baseResults = await Future.wait([
+      _source.fetchApartments(user.id).catchError((Object e) {
+        debugPrint('Export apartments fallback: $e');
+        return <Map<String, dynamic>>[];
+      }),
+      _source.fetchVehicles(user.id).catchError((Object e) {
+        debugPrint('Export vehicles fallback: $e');
+        return <Map<String, dynamic>>[];
+      }),
+      _source.fetchIssues(user.id).catchError((Object e) {
+        debugPrint('Export issues fallback: $e');
+        return <Map<String, dynamic>>[];
+      }),
+    ]);
+    final apartments = baseResults[0];
+    final vehicles = baseResults[1];
+    final issues = baseResults[2];
 
     // 4. Hóa đơn
     List<Map<String, dynamic>> invoices = [];
@@ -157,8 +153,10 @@ class DataPrivacyService {
       'issue_reports': issues,
     };
 
-    final jsonString = jsonEncode(rawPayload);
-    final integrityHash = sha256.convert(utf8.encode(jsonString)).toString();
+    final integrityHash = await runInBackground(() {
+      final jsonString = jsonEncode(rawPayload);
+      return sha256.convert(utf8.encode(jsonString)).toString();
+    });
 
     final completePayload = {
       ...rawPayload,
@@ -196,7 +194,9 @@ class DataPrivacyService {
     required Map<String, dynamic> exportData,
     required String userName,
   }) async {
-    final prettyJson = const JsonEncoder.withIndent('  ').convert(exportData);
+    final prettyJson = await runInBackground(
+      () => const JsonEncoder.withIndent('  ').convert(exportData),
+    );
     final directory = await getTemporaryDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final sanitizedName = userName.toLowerCase().replaceAll(RegExp(r'\s+'), '_');

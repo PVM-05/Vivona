@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/background_worker.dart';
 import '../../core/utils/cross_platform_file_export.dart';
 import '../models/invoice_model.dart';
 
@@ -89,13 +90,28 @@ class AccountingExportService {
     return Uint8List.fromList(bytes ?? []);
   }
 
+  /// Sinh dữ liệu byte file Excel trên background isolate (non-blocking UI)
+  Future<Uint8List> generateExcelBytesAsync({
+    required List<InvoiceModel> invoices,
+    required String buildingName,
+    required String period,
+  }) {
+    return runInBackground(
+      () => generateExcelBytes(
+        invoices: invoices,
+        buildingName: buildingName,
+        period: period,
+      ),
+    );
+  }
+
   /// Xuất file Excel và gọi popup chia sẻ / lưu trữ trên thiết bị
   Future<String?> exportAndShare({
     required List<InvoiceModel> invoices,
     required String buildingName,
     required String period,
   }) async {
-    final bytes = generateExcelBytes(
+    final bytes = await generateExcelBytesAsync(
       invoices: invoices,
       buildingName: buildingName,
       period: period,

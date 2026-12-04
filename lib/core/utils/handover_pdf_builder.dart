@@ -40,7 +40,9 @@ class HandoverPdfBuilder {
   static const String defaultBuildingName = 'BAN QUẢN LÝ TÒA NHÀ VIVONA';
   static const String defaultLookupBaseUrl = 'https://vivona.vn/tra-cuu/bien-ban';
 
-  /// Khởi tạo theme PDF với font Roboto Unicode hoặc fallback sang Helvetica
+  static Future<_HandoverPdfContext>? _cachedUnicodeThemeFuture;
+
+  /// Khởi tạo theme PDF với font Roboto Unicode (cache tĩnh + tải song song) hoặc fallback sang Helvetica
   static Future<_HandoverPdfContext> _getPdfTheme({
     pw.Font? baseFont,
     pw.Font? boldFont,
@@ -57,10 +59,20 @@ class HandoverPdfBuilder {
       );
     }
 
+    _cachedUnicodeThemeFuture ??= _loadUnicodeTheme();
+    return _cachedUnicodeThemeFuture!;
+  }
+
+  static Future<_HandoverPdfContext> _loadUnicodeTheme() async {
     try {
-      final robotoRegular = await PdfGoogleFonts.robotoRegular();
-      final robotoBold = await PdfGoogleFonts.robotoBold();
-      final robotoItalic = await PdfGoogleFonts.robotoItalic();
+      final fonts = await Future.wait([
+        PdfGoogleFonts.robotoRegular(),
+        PdfGoogleFonts.robotoBold(),
+        PdfGoogleFonts.robotoItalic(),
+      ]);
+      final robotoRegular = fonts[0];
+      final robotoBold = fonts[1];
+      final robotoItalic = fonts[2];
 
       final isUnicode = _isUnicodeSupported(robotoRegular);
 
@@ -73,7 +85,8 @@ class HandoverPdfBuilder {
         isUnicode: isUnicode,
       );
     } catch (_) {
-      // Fallback an toàn khi offline hoặc trong môi trường test không có mạng
+      // Xóa cache khi lỗi mạng tạm thời để lần sau có thể thử tải lại font Unicode
+      _cachedUnicodeThemeFuture = null;
       return _HandoverPdfContext(
         theme: pw.ThemeData.withFont(
           base: pw.Font.helvetica(),

@@ -79,26 +79,31 @@ class IssueRepository {
     }
 
     bool imageUploadFailed = false;
-    for (int i = 0; i < filesToUpload.length; i++) {
-      try {
-        final file = filesToUpload[i];
-        final fileExt = file.path.split('.').last;
-        final fileName = '$reporterId/$issueId/${DateTime.now().millisecondsSinceEpoch}_$i.$fileExt';
-        
-        await _client.storage
-            .from('issue-images')
-            .upload(fileName, file);
+    if (filesToUpload.isNotEmpty) {
+      final uploadResults = await Future.wait(
+        List.generate(filesToUpload.length, (i) async {
+          try {
+            final file = filesToUpload[i];
+            final fileExt = file.path.split('.').last;
+            final fileName =
+                '$reporterId/$issueId/${DateTime.now().millisecondsSinceEpoch}_$i.$fileExt';
 
-        // Lưu trực tiếp object path (fileName) vào cơ sở dữ liệu để bảo mật cho bucket private
-        await _client.from('issue_images').insert({
-          'issue_report_id': issueId,
-          'image_url': fileName,
-          'image_role': 'report',
-        });
-      } catch (e, stack) {
-        AppLogger.e('Lỗi tải ảnh sự cố lên Storage: $e', e, stack);
-        imageUploadFailed = true;
-      }
+            await _client.storage.from('issue-images').upload(fileName, file);
+
+            // Lưu trực tiếp object path (fileName) vào cơ sở dữ liệu để bảo mật cho bucket private
+            await _client.from('issue_images').insert({
+              'issue_report_id': issueId,
+              'image_url': fileName,
+              'image_role': 'report',
+            });
+            return true;
+          } catch (e, stack) {
+            AppLogger.e('Lỗi tải ảnh sự cố lên Storage: $e', e, stack);
+            return false;
+          }
+        }),
+      );
+      imageUploadFailed = uploadResults.any((ok) => !ok);
     }
 
     if (autoAssign) {
@@ -226,25 +231,28 @@ class IssueRepository {
       }
     }
 
-    // 3. Tải lên các ảnh mới nếu có
+    // 3. Tải lên các ảnh mới nếu có (song song để giảm thời gian chờ)
     if (newImageFiles != null && newImageFiles.isNotEmpty) {
-      for (int i = 0; i < newImageFiles.length; i++) {
-        try {
-          final file = newImageFiles[i];
-          final fileExt = file.path.split('.').last;
-          final fileName = '$reporterId/$issueId/${DateTime.now().millisecondsSinceEpoch}_new_$i.$fileExt';
+      await Future.wait(
+        List.generate(newImageFiles.length, (i) async {
+          try {
+            final file = newImageFiles[i];
+            final fileExt = file.path.split('.').last;
+            final fileName =
+                '$reporterId/$issueId/${DateTime.now().millisecondsSinceEpoch}_new_$i.$fileExt';
 
-          await _client.storage.from('issue-images').upload(fileName, file);
+            await _client.storage.from('issue-images').upload(fileName, file);
 
-          // Lưu trực tiếp object path (fileName) để bảo mật cho bucket private
-          await _client.from('issue_images').insert({
-            'issue_report_id': issueId,
-            'image_url': fileName,
-          });
-        } catch (e, stack) {
-          AppLogger.e('Lỗi tải ảnh mới khi chỉnh sửa sự cố: $e', e, stack);
-        }
-      }
+            // Lưu trực tiếp object path (fileName) để bảo mật cho bucket private
+            await _client.from('issue_images').insert({
+              'issue_report_id': issueId,
+              'image_url': fileName,
+            });
+          } catch (e, stack) {
+            AppLogger.e('Lỗi tải ảnh mới khi chỉnh sửa sự cố: $e', e, stack);
+          }
+        }),
+      );
     }
   }
 
