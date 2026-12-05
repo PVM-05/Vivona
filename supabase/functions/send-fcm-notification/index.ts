@@ -236,16 +236,6 @@ serve(async (req) => {
       });
     }
 
-    const payload = await req.json();
-    const notification = payload?.record; // Dữ liệu bản ghi mới từ webhook bảng notifications
-
-    if (!notification || !notification.user_id) {
-      return new Response(JSON.stringify({ message: "No recipient user_id found" }), {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if (!supabaseUrl || !supabaseServiceKey) {
@@ -256,7 +246,7 @@ serve(async (req) => {
       });
     }
 
-    // Bắt buộc xác thực từ DB Webhook / Backend (Service Role hoặc FCM_WEBHOOK_SECRET hằng thời gian)
+    // Bắt buộc xác thực từ DB Webhook / Backend TRƯỚC khi đọc payload
     const authHeader = req.headers.get("Authorization") || "";
     const webhookSecret = req.headers.get("x-webhook-secret") || "";
     const expectedSecret = Deno.env.get("FCM_WEBHOOK_SECRET") || "";
@@ -274,8 +264,46 @@ serve(async (req) => {
       });
     }
 
+    let payload: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return new Response(JSON.stringify({ error: "Invalid JSON payload" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      payload = parsed as Record<string, unknown>;
+    } catch (_) {
+      return new Response(JSON.stringify({ error: "Invalid JSON payload" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const notification = payload.record as Record<string, unknown> | undefined; // Dữ liệu bản ghi mới từ webhook bảng notifications
+    if (!notification || typeof notification !== "object" || !notification.user_id) {
+      return new Response(JSON.stringify({ message: "No recipient user_id found" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const supabase = getServiceSupabaseClient(supabaseUrl, supabaseServiceKey);
     let authoritativeNotif = notification;
+    let claimedNotifId: string | null = null;
+    const notifUserId = String(notification.user_id);
+
+    const releaseClaim = async (): Promise<void> => {
+      if (!claimedNotifId) return;
+      const idToRelease = claimedNotifId;
+      claimedNotifId = null;
+      await supabase
+        .from("notifications")
+        .update({ pushed_at: null })
+        .eq("id", idToRelease)
+        .eq("user_id", notifUserId);
+    };
 
     // Nếu có notification.id, claim nguyên tử pushed_at IS NULL để chống phát lại thông báo trùng
     if (notification.id) {
@@ -283,7 +311,7 @@ serve(async (req) => {
         .from("notifications")
         .update({ pushed_at: new Date().toISOString() })
         .eq("id", notification.id)
-        .eq("user_id", notification.user_id)
+        .eq("user_id", notifUserId)
         .is("pushed_at", null)
         .select("id, user_id, title, body, type, created_at")
         .maybeSingle();
@@ -302,17 +330,28 @@ serve(async (req) => {
         });
       }
       authoritativeNotif = claimedNotif;
+      claimedNotifId = String(claimedNotif.id);
     }
 
+    try {
     // Chỉ truy vấn FCM tokens sau khi đã xác thực & claim hợp lệ
     const { data: tokens, error: tokenError } = await supabase
       .from("user_fcm_tokens")
       .select("token")
-      .eq("user_id", notification.user_id)
+      .eq("user_id", notifUserId)
       .order("updated_at", { ascending: false })
       .limit(20);
 
-    if (tokenError || !tokens || tokens.length === 0) {
+    if (tokenError) {
+      await releaseClaim();
+      console.error("[send-fcm-notification tokenError]:", tokenError);
+      return new Response(JSON.stringify({ error: "Không thể truy vấn FCM token, thử lại sau" }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!tokens || tokens.length === 0) {
       return new Response(JSON.stringify({ message: "No FCM tokens registered for user" }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -418,12 +457,15 @@ serve(async (req) => {
       await supabase
         .from("user_fcm_tokens")
         .delete()
-        .eq("user_id", notification.user_id)
+        .eq("user_id", notifUserId)
         .in("token", staleTokens);
     }
 
     const successCount = sendResults.filter(Boolean).length;
     const isSuccess = successCount > 0;
+    if (!isSuccess) {
+      await releaseClaim();
+    }
 
     return new Response(JSON.stringify({ 
       success: isSuccess, 
@@ -436,6 +478,10 @@ serve(async (req) => {
       status: isSuccess ? 200 : 502,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+    } catch (deliveryErr) {
+      await releaseClaim();
+      throw deliveryErr;
+    }
   } catch (error) {
     console.error("[send-fcm-notification exception]:", error);
     return new Response(JSON.stringify({ error: "Lỗi máy chủ nội bộ khi gửi thông báo đẩy" }), {

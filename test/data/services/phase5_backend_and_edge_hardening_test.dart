@@ -58,6 +58,29 @@ void main() {
       expect(ts, contains('pushed_at'));
       expect(ts, contains('errorCode === "UNREGISTERED"'));
       expect(ts, contains('result.status === 401'));
+      expect(ts, contains('releaseClaim'));
+      expect(ts, contains('pushed_at: null'));
+      expect(
+        ts.indexOf('if (!isServiceRole && !isSecretMatch)'),
+        lessThan(ts.indexOf('await req.json()')),
+      );
+    });
+
+    test('Migration #55 sửa role_delegations, payment_transactions RLS, paid_amount, v_finance_buildings & Storage private', () {
+      final sql = File(
+        'supabase/migrations/20261205010000_phase6a_live_rls_storage_and_payment_fixes.sql',
+      ).readAsStringSync();
+
+      expect(sql, isNot(contains('delegate_user_id')));
+      expect(sql, isNot(contains('rd.is_active')));
+      expect(sql, contains('rd.delegate_id'));
+      expect(sql, contains('COALESCE(rd.is_revoked, false) = false'));
+      expect(sql, contains('rd.ends_at > now()'));
+      expect(sql, contains('payment_transactions_read'));
+      expect(sql, contains('v_tx.building_id IS DISTINCT FROM v_inv.invoice_building_id'));
+      expect(sql, contains('paid_amount = v_cumulative_paid'));
+      expect(sql, contains('v_finance_buildings'));
+      expect(sql, contains("SET public = false"));
     });
   });
 }
