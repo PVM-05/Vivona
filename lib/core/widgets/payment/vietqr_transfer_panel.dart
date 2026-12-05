@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../theme/app_theme.dart';
@@ -67,11 +68,8 @@ class _VietQrTransferPanelState extends State<VietQrTransferPanel> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final accentBlue = AppTheme.getSemanticSecondary(context);
 
-    return RepaintBoundary(
-      key: _qrCardKey,
-      child: Container(
+    return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isDark
@@ -84,81 +82,106 @@ class _VietQrTransferPanelState extends State<VietQrTransferPanel> {
       ),
       child: Column(
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 290;
-              final qrBox = Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  // Nền trắng bắt buộc để camera app ngân hàng quét QR chính xác ở cả Dark Mode
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colorScheme.outlineVariant),
-                ),
-                child: QrImageView(
-                  key: ValueKey('vietqr_$vietQrString'),
-                  data: vietQrString,
-                  version: QrVersions.auto,
-                  size: 112.0,
-                ),
-              );
+          RepaintBoundary(
+            key: _qrCardKey,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                // Nền trắng đục để ảnh QR xuất ra rõ nét trên cả Dark Mode & ứng dụng ngân hàng
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 290;
+                  final formattedAmount = NumberFormat.decimalPattern('vi_VN')
+                      .format(amount.round());
+                  final qrBox = Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.black12),
+                    ),
+                    child: QrImageView(
+                      key: ValueKey('vietqr_$vietQrString'),
+                      data: vietQrString,
+                      version: QrVersions.auto,
+                      size: 112.0,
+                    ),
+                  );
 
-              final infoColumn = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    bankName,
-                    style: context.labelMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'STK: $bankAccountNumber',
-                    style: context.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Tên: $bankAccountName',
-                    style: context.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Nội dung: $cleanMemo',
-                    style: context.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: accentBlue,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              );
+                  final infoColumn = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        bankName,
+                        style: context.labelMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'STK: $bankAccountNumber',
+                        style: context.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Tên: $bankAccountName',
+                        style: context.bodySmall?.copyWith(
+                          color: Colors.black54,
+                        ),
+                      ),
+                      if (amount > 0) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Số tiền: $formattedAmount đ',
+                          style: context.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        'Nội dung: $cleanMemo',
+                        style: context.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black87,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  );
 
-              if (isNarrow) {
-                return Column(
-                  children: [
-                    qrBox,
-                    const SizedBox(height: 12),
-                    SizedBox(width: double.infinity, child: infoColumn),
-                  ],
-                );
-              }
+                  if (isNarrow) {
+                    return Column(
+                      children: [
+                        qrBox,
+                        const SizedBox(height: 12),
+                        SizedBox(width: double.infinity, child: infoColumn),
+                      ],
+                    );
+                  }
 
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  qrBox,
-                  const SizedBox(width: 14),
-                  Expanded(child: infoColumn),
-                ],
-              );
-            },
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      qrBox,
+                      const SizedBox(width: 14),
+                      Expanded(child: infoColumn),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -246,18 +269,20 @@ class _VietQrTransferPanelState extends State<VietQrTransferPanel> {
           ),
         ],
       ),
-    ),
     );
   }
 
   Future<void> _exportQrCard({required bool isShare}) async {
     if (_isExporting) return;
     setState(() => _isExporting = true);
+    ui.Image? image;
     try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       final boundary = _qrCardKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
       if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 3.0);
+      image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
       final pngBytes = byteData.buffer.asUint8List();
@@ -279,7 +304,7 @@ class _VietQrTransferPanelState extends State<VietQrTransferPanel> {
           content: Text(
             isShare
                 ? 'Đã sẵn sàng chia sẻ mã QR'
-                : 'Đã lưu ảnh mã QR thanh toán',
+                : 'Đã xuất ảnh mã QR thanh toán',
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -293,6 +318,7 @@ class _VietQrTransferPanelState extends State<VietQrTransferPanel> {
         ),
       );
     } finally {
+      image?.dispose();
       if (mounted) {
         setState(() => _isExporting = false);
       }

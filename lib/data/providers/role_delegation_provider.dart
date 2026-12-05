@@ -21,11 +21,13 @@ final activeDelegationsProvider = StreamProvider.autoDispose<List<String>>((ref)
     try {
       final list = await repo.fetchMyActiveDelegations();
       final now = DateTime.now();
-      return list
+      final roles = list
           .where((d) => d.isActiveAt(now))
           .map((d) => d.delegatedRole)
           .toSet()
-          .toList();
+          .toList()
+        ..sort();
+      return roles;
     } catch (_) {
       return [];
     }

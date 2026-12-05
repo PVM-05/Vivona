@@ -83,9 +83,11 @@ class EquipmentRepository {
     String? status,
     String? building,
   }) async {
+    final hasBuildingFilter =
+        building != null && building != 'Tất cả' && building.isNotEmpty;
     var query = _client.from('equipment_maintenance_tasks').select('''
       *,
-      building_equipments (
+      ${hasBuildingFilter ? 'building_equipments!inner' : 'building_equipments'} (
         code,
         name,
         building
@@ -100,6 +102,12 @@ class EquipmentRepository {
     }
     if (status != null && status != 'Tất cả' && status.isNotEmpty) {
       query = query.eq('status', status);
+    }
+    if (hasBuildingFilter) {
+      query = query.inFilter('building_equipments.building', [
+        building,
+        'Toàn khu',
+      ]);
     }
 
     final res = await query
@@ -179,7 +187,8 @@ class EquipmentRepository {
   Future<List<EquipmentMaintenanceTaskModel>> getActiveServiceInterruptions({
     required String building,
   }) async {
-    final res = await _client
+    final hasBuildingFilter = building.isNotEmpty && building != 'Toàn khu';
+    var query = _client
         .from('equipment_maintenance_tasks')
         .select('''
           *,
@@ -190,8 +199,16 @@ class EquipmentRepository {
           )
         ''')
         .eq('status', 'in_progress')
-        .eq('affects_service', true)
-        .range(0, 199);
+        .eq('affects_service', true);
+
+    if (hasBuildingFilter) {
+      query = query.inFilter('building_equipments.building', [
+        building,
+        'Toàn khu',
+      ]);
+    }
+
+    final res = await query.range(0, 199);
 
     final rawList = (res as List);
     final list = rawList

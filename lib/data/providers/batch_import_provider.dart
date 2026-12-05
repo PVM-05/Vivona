@@ -1,10 +1,8 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import '../../core/utils/excel_export_helper.dart';
+import '../../core/utils/cross_platform_file_export.dart';
 import '../../core/utils/excel_import_helper.dart';
 import '../models/batch_import_model.dart';
 import '../repositories/batch_import_repository.dart';
@@ -273,21 +271,14 @@ class BatchImportNotifier extends StateNotifier<BatchImportState> {
           break;
       }
 
-      final dir = await getApplicationDocumentsDirectory();
       final timestamp = DateFormat('yyyyMMdd').format(DateTime.now());
-      final filePath = '${dir.path}/${type.fileNamePrefix}_$timestamp.xlsx';
-
-      final file = File(filePath);
-      await file.create(recursive: true);
-      await file.writeAsBytes(bytes);
-
-      await ExcelExportHelper.shareFile(
-        filePath,
-        subject: 'Mẫu nhập liệu ${type.label} (Excel)',
-        text: 'File mẫu nhập liệu Excel cho ${type.label}',
+      return await saveAndShareBytes(
+        bytes: bytes,
+        fileName: '${type.fileNamePrefix}_$timestamp.xlsx',
+        mimeType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        shareText: 'File mẫu nhập liệu Excel cho ${type.label}',
       );
-
-      return filePath;
     } catch (e) {
       state = state.copyWith(
         errorMessage: 'Lỗi khi tạo file mẫu Excel: $e',
@@ -312,21 +303,13 @@ class BatchImportNotifier extends StateNotifier<BatchImportState> {
           break;
       }
 
-      final dir = await getApplicationDocumentsDirectory();
       final timestamp = DateFormat('yyyyMMdd').format(DateTime.now());
-      final filePath = '${dir.path}/${type.fileNamePrefix}_$timestamp.csv';
-
-      final file = File(filePath);
-      await file.create(recursive: true);
-      await file.writeAsBytes(bytes);
-
-      await ExcelExportHelper.shareFile(
-        filePath,
-        subject: 'Mẫu nhập liệu ${type.label} (CSV)',
-        text: 'File mẫu nhập liệu CSV cho ${type.label}',
+      return await saveAndShareBytes(
+        bytes: bytes,
+        fileName: '${type.fileNamePrefix}_$timestamp.csv',
+        mimeType: 'text/csv',
+        shareText: 'File mẫu nhập liệu CSV cho ${type.label}',
       );
-
-      return filePath;
     } catch (e) {
       state = state.copyWith(
         errorMessage: 'Lỗi khi tạo file mẫu CSV: $e',
@@ -342,21 +325,15 @@ class BatchImportNotifier extends StateNotifier<BatchImportState> {
 
     try {
       final bytes = ExcelImportHelper.exportErrorRows(validation.rowErrors);
-      final dir = await getApplicationDocumentsDirectory();
       final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final filePath = '${dir.path}/Danh_Sach_Loi_Nhap_${state.selectedType.label}_$timestamp.xlsx';
-
-      final file = File(filePath);
-      await file.create(recursive: true);
-      await file.writeAsBytes(bytes);
-
-      await ExcelExportHelper.shareFile(
-        filePath,
-        subject: 'Danh sách dòng lỗi nhập ${state.selectedType.label} (Excel)',
-        text: 'Tập tin danh sách dòng bị lỗi kèm giải thích nguyên nhân',
+      final safeLabel = state.selectedType.fileNamePrefix;
+      return await saveAndShareBytes(
+        bytes: bytes,
+        fileName: 'Danh_Sach_Loi_Nhap_${safeLabel}_$timestamp.xlsx',
+        mimeType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        shareText: 'Tập tin danh sách dòng bị lỗi kèm giải thích nguyên nhân',
       );
-
-      return filePath;
     } catch (e) {
       state = state.copyWith(
         errorMessage: 'Lỗi khi xuất file lỗi: $e',
@@ -372,21 +349,14 @@ class BatchImportNotifier extends StateNotifier<BatchImportState> {
 
     try {
       final bytes = ExcelImportHelper.exportErrorRowsCsv(validation.rowErrors);
-      final dir = await getApplicationDocumentsDirectory();
       final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final filePath = '${dir.path}/Danh_Sach_Loi_Nhap_${state.selectedType.label}_$timestamp.csv';
-
-      final file = File(filePath);
-      await file.create(recursive: true);
-      await file.writeAsBytes(bytes);
-
-      await ExcelExportHelper.shareFile(
-        filePath,
-        subject: 'Danh sách dòng lỗi nhập ${state.selectedType.label} (CSV)',
-        text: 'Tập tin danh sách dòng bị lỗi dạng CSV',
+      final safeLabel = state.selectedType.fileNamePrefix;
+      return await saveAndShareBytes(
+        bytes: bytes,
+        fileName: 'Danh_Sach_Loi_Nhap_${safeLabel}_$timestamp.csv',
+        mimeType: 'text/csv',
+        shareText: 'Tập tin danh sách dòng bị lỗi dạng CSV',
       );
-
-      return filePath;
     } catch (e) {
       state = state.copyWith(
         errorMessage: 'Lỗi khi xuất file lỗi CSV: $e',

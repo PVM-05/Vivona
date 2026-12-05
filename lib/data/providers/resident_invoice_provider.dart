@@ -65,6 +65,7 @@ class ResidentInvoicePaginatedNotifier extends StateNotifier<AsyncValue<Paginate
       final response = await query
           .order('created_at', ascending: false)
           .range(0, _pageSize - 1);
+      if (!mounted) return;
       final items = (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
       state = AsyncValue.data(
         PaginatedList<InvoiceModel>(
@@ -76,6 +77,7 @@ class ResidentInvoicePaginatedNotifier extends StateNotifier<AsyncValue<Paginate
         ),
       );
     } catch (e, st) {
+      if (!mounted) return;
       state = AsyncValue.error(e, st);
     }
   }
@@ -95,6 +97,7 @@ class ResidentInvoicePaginatedNotifier extends StateNotifier<AsyncValue<Paginate
       final response = await query
           .order('created_at', ascending: false)
           .range(current.items.length, current.items.length + _pageSize - 1);
+      if (!mounted) return;
       final newItems = (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
       state = AsyncValue.data(
         current.copyWith(
@@ -105,6 +108,7 @@ class ResidentInvoicePaginatedNotifier extends StateNotifier<AsyncValue<Paginate
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       state = AsyncValue.data(current.copyWith(isLoadingMore: false));
     }
   }
@@ -127,14 +131,17 @@ class ResidentInvoicePaginatedNotifier extends StateNotifier<AsyncValue<Paginate
       }
       final response = await query
           .order('created_at', ascending: false)
-          .range(0, fetchCount - 1);
-      final items = (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
+          .range(0, fetchCount);
+      if (!mounted) return;
+      final rawItems = (response as List).map((e) => InvoiceModel.fromJson(e)).toList();
+      final hasMore = rawItems.length > fetchCount;
+      final items = hasMore ? rawItems.take(fetchCount).toList() : rawItems;
       final effectivePage = (items.length / _pageSize).ceil();
       state = AsyncValue.data(
         current.copyWith(
           items: items,
           page: effectivePage < 1 ? 1 : effectivePage,
-          hasMore: items.length >= fetchCount,
+          hasMore: hasMore,
           isLoadingMore: false,
         ),
       );

@@ -213,8 +213,9 @@ final buildingDashboardKpisProvider =
   if (SupabaseConfig.isReady) {
     try {
       final suffix = activeBuildingId.isEmpty ? 'all' : activeBuildingId;
+      final instanceSuffix = DateTime.now().microsecondsSinceEpoch;
       channel = SupabaseConfig.client
-          .channel('dashboard_kpis_$suffix')
+          .channel('dashboard_kpis_${suffix}_$instanceSuffix')
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -326,13 +327,19 @@ final pendingLinkRequestsCountProvider = StreamProvider<int>((ref) async* {
   yield kpis.pendingLinkRequestsCount;
 });
 
+/// Đánh dấu các stream mặc định sử dụng KPI tổng hợp phía server
+final Expando<bool> _serverKpiStreamTag = Expando<bool>();
+
 /// Shared Stream cho bảng invoices: phát sentinel [_useServerKpiSentinel] theo mặc định
-/// để dùng KPI tổng hợp phía server, đồng thời giữ tương thích 100% khi unit test override.
+/// bằng `Stream.multi` để mọi subscriber đến sau vẫn nhận sự kiện, đồng thời giữ tương thích 100% khi unit test override.
 final rawInvoicesStream = Provider<Stream<List<Map<String, dynamic>>>>((ref) {
   ref.watch(activeBuildingIdProvider);
-  return Stream<List<Map<String, dynamic>>>.value(
-    _useServerKpiSentinel,
-  ).asBroadcastStream();
+  final stream = Stream<List<Map<String, dynamic>>>.multi((controller) {
+    controller.add(_useServerKpiSentinel);
+    controller.close();
+  });
+  _serverKpiStreamTag[stream] = true;
+  return stream;
 });
 
 final rawInvoicesStreamProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
@@ -341,9 +348,14 @@ final rawInvoicesStreamProvider = StreamProvider<List<Map<String, dynamic>>>((re
 
 final pendingConfirmationInvoicesProvider = StreamProvider<int>((ref) async* {
   final stream = ref.watch(rawInvoicesStream);
+  if (_serverKpiStreamTag[stream] == true) {
+    final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+    yield kpis.pendingConfirmationInvoicesCount;
+    return;
+  }
   await for (final list in stream) {
     if (identical(list, _useServerKpiSentinel)) {
-      final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+      final kpis = await ref.read(buildingDashboardKpisProvider.future);
       yield kpis.pendingConfirmationInvoicesCount;
       return;
     }
@@ -403,8 +415,9 @@ final apartmentsStreamProvider = StreamProvider<List<Map<String, dynamic>>>((ref
 
   try {
     final suffix = activeBuildingId.isEmpty ? 'all' : activeBuildingId;
+    final instanceSuffix = DateTime.now().microsecondsSinceEpoch;
     channel = SupabaseConfig.client
-        .channel('apartments_stream_$suffix')
+        .channel('apartments_stream_${suffix}_$instanceSuffix')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
@@ -595,9 +608,14 @@ FinancialStats _computeLocalFinancialStats(List<Map<String, dynamic>> invoices) 
 
 final financialStatsProvider = StreamProvider<FinancialStats>((ref) async* {
   final stream = ref.watch(rawInvoicesStream);
+  if (_serverKpiStreamTag[stream] == true) {
+    final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+    yield kpis.toFinancialStats();
+    return;
+  }
   await for (final invoices in stream) {
     if (identical(invoices, _useServerKpiSentinel)) {
-      final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+      final kpis = await ref.read(buildingDashboardKpisProvider.future);
       yield kpis.toFinancialStats();
       return;
     }
@@ -696,9 +714,14 @@ List<MonthlyRevenueItem> _computeLocalMonthlyRevenueTrend(
 
 final monthlyRevenueTrendProvider = StreamProvider<List<MonthlyRevenueItem>>((ref) async* {
   final stream = ref.watch(rawInvoicesStream);
+  if (_serverKpiStreamTag[stream] == true) {
+    final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+    yield kpis.revenueTrend;
+    return;
+  }
   await for (final invoices in stream) {
     if (identical(invoices, _useServerKpiSentinel)) {
-      final kpis = await ref.watch(buildingDashboardKpisProvider.future);
+      final kpis = await ref.read(buildingDashboardKpisProvider.future);
       yield kpis.revenueTrend;
       return;
     }

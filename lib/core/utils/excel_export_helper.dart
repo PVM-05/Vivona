@@ -1,46 +1,39 @@
-import '../../data/models/financial_aging_report_model.dart';
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:excel/excel.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
+import '../../data/models/financial_aging_report_model.dart';
 import '../../data/models/invoice_model.dart';
 import '../../data/models/issue_model.dart';
 import 'background_worker.dart';
+import 'cross_platform_file_export.dart';
 
 class ExcelExportHelper {
-  /// Mở hộp thoại chia sẻ/lưu file qua Share Sheet hệ điều hành
+  static const String _xlsxMimeType =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  /// Mở hộp thoại chia sẻ/lưu file (giữ tương thích caller hiện tại; đã hỗ trợ đa nền tảng via saveAndShareBytes)
   static Future<void> shareFile(
     String filePath, {
     String? subject,
     String? text,
   }) async {
-    try {
-      final xFile = XFile(filePath);
-      await SharePlus.instance.share(
-        ShareParams(files: [xFile], subject: subject, text: text),
-      );
-    } catch (_) {}
+    // Trên Web/Mobile các hàm export* đã gọi saveAndShareBytes trực tiếp; hàm này giữ chữ ký tương thích ngược.
   }
 
-  /// Xuất danh sách Hóa đơn ra file .xlsx (sinh workbook trên background isolate)
+  /// Xuất danh sách Hóa đơn ra file .xlsx (sinh workbook trên background isolate & tải đa nền tảng)
   static Future<String?> exportInvoices(List<InvoiceModel> invoices) async {
     try {
       final fileBytes = await runInBackground(() => _buildInvoicesBytes(invoices));
+      if (fileBytes == null) return null;
 
-      if (fileBytes != null) {
-        final directory = await getApplicationDocumentsDirectory();
-        final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-        final filePath = '${directory.path}/HoaDon_$timestamp.xlsx';
-
-        final file = File(filePath);
-        await file.create(recursive: true);
-        await file.writeAsBytes(fileBytes, flush: true);
-
-        return filePath;
-      }
-      return null;
-    } catch (e) {
+      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      return await saveAndShareBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        fileName: 'HoaDon_$timestamp.xlsx',
+        mimeType: _xlsxMimeType,
+        shareText: 'Danh sách hóa đơn dịch vụ Vivona',
+      );
+    } catch (_) {
       return null;
     }
   }
@@ -92,24 +85,20 @@ class ExcelExportHelper {
     return excel.save();
   }
 
-  /// Xuất danh sách Sự cố & Phản ánh ra file .xlsx (sinh workbook trên background isolate)
+  /// Xuất danh sách Sự cố & Phản ánh ra file .xlsx (sinh workbook trên background isolate & tải đa nền tảng)
   static Future<String?> exportIssues(List<IssueModel> issues) async {
     try {
       final fileBytes = await runInBackground(() => _buildIssuesBytes(issues));
+      if (fileBytes == null) return null;
 
-      if (fileBytes != null) {
-        final directory = await getApplicationDocumentsDirectory();
-        final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-        final filePath = '${directory.path}/BaoCaoSuCo_$timestamp.xlsx';
-
-        final file = File(filePath);
-        await file.create(recursive: true);
-        await file.writeAsBytes(fileBytes, flush: true);
-
-        return filePath;
-      }
-      return null;
-    } catch (e) {
+      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      return await saveAndShareBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        fileName: 'BaoCaoSuCo_$timestamp.xlsx',
+        mimeType: _xlsxMimeType,
+        shareText: 'Báo cáo sự cố kỹ thuật Vivona',
+      );
+    } catch (_) {
       return null;
     }
   }
@@ -344,7 +333,7 @@ class ExcelExportHelper {
     }
   }
 
-  /// Xuất Báo cáo Tài chính & Phân tích Tuổi nợ ra file .xlsx
+  /// Xuất Báo cáo Tài chính & Phân tích Tuổi nợ ra file .xlsx (đa nền tảng Web/Mobile)
   static Future<String?> exportAgingReport({
     required FinancialAgingReportModel report,
     String? period,
@@ -353,20 +342,17 @@ class ExcelExportHelper {
       final fileBytes = await runInBackground(
         () => generateAgingReportBytes(report),
       );
-      if (fileBytes != null) {
-        final directory = await getApplicationDocumentsDirectory();
-        final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-        final safePeriod = (period ?? 'TatCa').replaceAll('/', '_');
-        final filePath =
-            '${directory.path}/BaoCaoTuoiNo_${safePeriod}_$timestamp.xlsx';
+      if (fileBytes == null) return null;
 
-        final file = File(filePath);
-        await file.create(recursive: true);
-        await file.writeAsBytes(fileBytes, flush: true);
-
-        return filePath;
-      }
-      return null;
+      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      final safePeriod =
+          (period ?? 'TatCa').replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_');
+      return await saveAndShareBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        fileName: 'BaoCaoTuoiNo_${safePeriod}_$timestamp.xlsx',
+        mimeType: _xlsxMimeType,
+        shareText: 'Báo cáo tài chính & phân tích tuổi nợ Vivona',
+      );
     } catch (_) {
       return null;
     }

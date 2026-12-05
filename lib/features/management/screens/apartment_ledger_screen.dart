@@ -321,7 +321,7 @@ class _ApartmentLedgerScreenState extends ConsumerState<ApartmentLedgerScreen> {
     return AppCard(
       padding: AppSpacing.p16,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -397,7 +397,7 @@ class _ApartmentLedgerScreenState extends ConsumerState<ApartmentLedgerScreen> {
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: AppSpacing.p12,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             alignment: WrapAlignment.spaceBetween,

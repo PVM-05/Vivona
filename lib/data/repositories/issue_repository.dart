@@ -231,28 +231,40 @@ class IssueRepository {
       }
     }
 
-    // 3. Tải lên các ảnh mới nếu có (song song để giảm thời gian chờ)
+    // 3. Tải lên các ảnh mới nếu có (song song kèm rollback Storage nếu lỗi DB)
     if (newImageFiles != null && newImageFiles.isNotEmpty) {
-      await Future.wait(
-        List.generate(newImageFiles.length, (i) async {
-          try {
+      final uploadedPaths = <String>[];
+      try {
+        final paths = await Future.wait(
+          List.generate(newImageFiles.length, (i) async {
             final file = newImageFiles[i];
             final fileExt = file.path.split('.').last;
             final fileName =
                 '$reporterId/$issueId/${DateTime.now().millisecondsSinceEpoch}_new_$i.$fileExt';
-
             await _client.storage.from('issue-images').upload(fileName, file);
-
-            // Lưu trực tiếp object path (fileName) để bảo mật cho bucket private
-            await _client.from('issue_images').insert({
-              'issue_report_id': issueId,
-              'image_url': fileName,
-            });
-          } catch (e, stack) {
-            AppLogger.e('Lỗi tải ảnh mới khi chỉnh sửa sự cố: $e', e, stack);
-          }
-        }),
-      );
+            uploadedPaths.add(fileName);
+            return fileName;
+          }),
+        );
+        await _client.from('issue_images').insert(
+              paths
+                  .map(
+                    (path) => {
+                      'issue_report_id': issueId,
+                      'image_url': path,
+                    },
+                  )
+                  .toList(),
+            );
+      } catch (e, stack) {
+        if (uploadedPaths.isNotEmpty) {
+          try {
+            await _client.storage.from('issue-images').remove(uploadedPaths);
+          } catch (_) {}
+        }
+        AppLogger.e('Lỗi tải ảnh mới khi chỉnh sửa sự cố: $e', e, stack);
+        rethrow;
+      }
     }
   }
 

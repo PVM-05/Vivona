@@ -67,6 +67,7 @@ class _FrontDeskWorkstationScreenState
 
   Future<void> _processVisitorCode(String rawCode) async {
     final trimmed = rawCode.trim();
+    if (trimmed.isEmpty) return;
     String code = trimmed;
     String? qrPayload;
 
@@ -87,6 +88,8 @@ class _FrontDeskWorkstationScreenState
       qrPayload = trimmed;
     }
 
+    if (_processingPassCodes.contains(code)) return;
+    setState(() => _processingPassCodes.add(code));
     try {
       final repo = ref.read(frontDeskRepositoryProvider);
       final res = await repo.checkInVisitor(
@@ -100,6 +103,10 @@ class _FrontDeskWorkstationScreenState
       if (mounted) {
         final message = res['message'] as String? ?? 'Xử lý vé thành công';
         if (res['success'] == true) {
+          if (_searchVisitorCtrl.text.trim().isNotEmpty) {
+            _searchVisitorCtrl.clear();
+            setState(() => _visitorSearch = '');
+          }
           AppSnackBar.showSuccess(context, message);
         } else {
           AppSnackBar.showError(context, message);
@@ -108,6 +115,10 @@ class _FrontDeskWorkstationScreenState
     } catch (e) {
       if (mounted) {
         AppSnackBar.showError(context, formatErrorMessage(e));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _processingPassCodes.remove(code));
       }
     }
   }
@@ -228,29 +239,32 @@ class _FrontDeskWorkstationScreenState
               Expanded(
                 child: AppSearchField(
                   controller: _searchVisitorCtrl,
-                  hintText: 'Tìm theo mã vé, tên khách, căn hộ (Enter để check-in)...',
+                  hintText:
+                      'Tìm theo mã vé, tên khách, căn hộ (nhấn Enter để xác nhận vào)...',
                   onChanged: (val) =>
                       setState(() => _visitorSearch = val.toLowerCase().trim()),
                   onClear: () => setState(() => _visitorSearch = ''),
                   onSubmitted: () async {
                     final query = _searchVisitorCtrl.text.trim();
                     if (query.isEmpty) return;
+                    final qUpper = query.toUpperCase();
+                    if (qUpper.startsWith('VIVONAPASS') ||
+                        qUpper.startsWith('PKAPASS') ||
+                        qUpper.startsWith('VP-')) {
+                      await _processVisitorCode(query);
+                      return;
+                    }
                     final passes = visitorsAsync.valueOrNull ?? const [];
                     final qLower = query.toLowerCase();
-                    final matches = passes
+                    final exactMatches = passes
                         .where(
                           (p) =>
                               p.isCheckInAllowed &&
-                              (p.passCode.toLowerCase() == qLower ||
-                                  p.passCode.toLowerCase().contains(qLower) ||
-                                  p.visitorName.toLowerCase().contains(qLower) ||
-                                  (p.apartmentCode?.toLowerCase() == qLower)),
+                              p.passCode.toLowerCase() == qLower,
                         )
                         .toList();
-                    if (matches.length == 1) {
-                      await _processVisitorCode(matches.first.passCode);
-                    } else if (query.length >= 4 && !query.contains(' ')) {
-                      await _processVisitorCode(query.toUpperCase());
+                    if (exactMatches.length == 1) {
+                      await _processVisitorCode(exactMatches.first.passCode);
                     }
                   },
                 ),

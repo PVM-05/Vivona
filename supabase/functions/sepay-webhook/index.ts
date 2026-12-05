@@ -71,12 +71,7 @@ serve(async (req: Request) => {
       apiKey = req.headers.get("x-sepay-key") || req.headers.get("x-api-key") || "";
     }
 
-    if (!apiKey) {
-      const url = new URL(req.url);
-      apiKey = url.searchParams.get("api_key") || "";
-    }
-
-    // Chặn đứng ngay tại vành đai Edge nếu thiếu API Key (Fail-Closed)
+    // Chặn đứng ngay tại vành đai Edge nếu thiếu API Key trong Header (không nhận qua query string)
     if (!apiKey) {
       console.warn("[SePay Webhook Security]: Bị từ chối do thiếu API Key xác thực.");
       return new Response(
@@ -88,14 +83,15 @@ serve(async (req: Request) => {
       );
     }
 
-    // Tùy chọn kiểm tra Master Key ở vành đai bằng so sánh hằng thời gian
+    // Kiểm tra tùy chọn Master Key riêng trên header x-master-webhook-key để không xung đột key từng tòa nhà
     const masterEnvKey = Deno.env.get("SEPAY_WEBHOOK_MASTER_KEY");
-    if (masterEnvKey && !constantTimeEqual(apiKey, masterEnvKey)) {
-      console.warn("[SePay Webhook Security]: API Key không khớp với SEPAY_WEBHOOK_MASTER_KEY.");
+    const masterHeaderKey = req.headers.get("x-master-webhook-key") || "";
+    if (masterEnvKey && masterHeaderKey && !constantTimeEqual(masterHeaderKey, masterEnvKey)) {
+      console.warn("[SePay Webhook Security]: x-master-webhook-key không khớp.");
       return new Response(
         JSON.stringify({
           success: false,
-          error: "401 Unauthorized: Chữ ký / API Key xác thực Webhook không hợp lệ.",
+          error: "401 Unauthorized: Master Key xác thực Webhook không hợp lệ.",
         }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
@@ -104,7 +100,14 @@ serve(async (req: Request) => {
     // 2. Parse JSON Payload từ SePay
     let payload: Record<string, any>;
     try {
-      payload = await req.json();
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return new Response(
+          JSON.stringify({ success: false, error: "400 Bad Request: Payload JSON phải là một object hợp lệ." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      payload = parsed;
     } catch (_e) {
       return new Response(
         JSON.stringify({ success: false, error: "400 Bad Request: Dữ liệu JSON không hợp lệ." }),
@@ -134,10 +137,33 @@ serve(async (req: Request) => {
 
     if (error) {
       console.error("[SePay Webhook RPC Error]:", error);
-      const isAuthError = error.message?.includes("401") || error.message?.includes("API Key");
+      const errMsg = error.message || "";
+      const errCode = (error as { code?: string }).code || "";
+      const isAuthError = errMsg.includes("401") || errMsg.includes("API Key");
+      const isTransientError =
+        errMsg.includes("Timeout") ||
+        errMsg.includes("AbortError") ||
+        errMsg.includes("FetchError") ||
+        errCode === "57014" ||
+        errCode === "40P01" ||
+        errCode === "55P03" ||
+        errCode.startsWith("08");
+
+      if (isAuthError) {
+        return new Response(
+          JSON.stringify({ success: false, error: "401 Unauthorized: Xác thực Webhook thất bại." }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (isTransientError) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Hệ thống đang bận hoặc quá thời gian xử lý, vui lòng thử lại." }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: isAuthError ? 401 : 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ success: false, error: "Dữ liệu webhook không hợp lệ hoặc không thể xử lý." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -153,7 +179,7 @@ serve(async (req: Request) => {
   } catch (err: any) {
     console.error("[SePay Webhook Exception]:", err);
     return new Response(
-      JSON.stringify({ success: false, error: err.message || "Lỗi không xác định khi xử lý webhook" }),
+      JSON.stringify({ success: false, error: "Lỗi máy chủ nội bộ khi xử lý webhook SePay" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

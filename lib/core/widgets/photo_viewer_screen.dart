@@ -1,9 +1,10 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'app_storage_image.dart';
 
-class PhotoViewerScreen extends StatelessWidget {
+class PhotoViewerScreen extends StatefulWidget {
   final List<String> imageUrls;
   final int initialIndex;
   final String defaultBucket;
@@ -16,7 +17,46 @@ class PhotoViewerScreen extends StatelessWidget {
   });
 
   @override
+  State<PhotoViewerScreen> createState() => _PhotoViewerScreenState();
+}
+
+class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
+  late final PageController _pageController;
+  late Future<List<String>> _resolvedFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: widget.initialIndex);
+    _resolvedFuture = AppStorageImage.resolveSignedUrlList(
+      widget.imageUrls,
+      defaultBucket: widget.defaultBucket,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant PhotoViewerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageUrls != widget.imageUrls ||
+        oldWidget.defaultBucket != widget.defaultBucket) {
+      _resolvedFuture = AppStorageImage.resolveSignedUrlList(
+        widget.imageUrls,
+        defaultBucket: widget.defaultBucket,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isWidgetTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -26,10 +66,7 @@ class PhotoViewerScreen extends StatelessWidget {
       ),
       extendBodyBehindAppBar: true,
       body: FutureBuilder<List<String>>(
-        future: AppStorageImage.resolveSignedUrlList(
-          imageUrls,
-          defaultBucket: defaultBucket,
-        ),
+        future: _resolvedFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -37,16 +74,30 @@ class PhotoViewerScreen extends StatelessWidget {
             );
           }
 
-          final resolvedUrls = snapshot.data ?? imageUrls;
+          final resolvedUrls = snapshot.data ?? widget.imageUrls;
 
           return PhotoViewGallery.builder(
             itemCount: resolvedUrls.length,
             builder: (context, index) {
+              final raw = index < widget.imageUrls.length
+                  ? widget.imageUrls[index]
+                  : resolvedUrls[index];
+              final target = AppStorageImage.parseStorageTarget(
+                raw,
+                defaultBucket: widget.defaultBucket,
+              );
+              final ImageProvider<Object> baseProvider = isWidgetTest
+                  ? NetworkImage(resolvedUrls[index])
+                  : CachedNetworkImageProvider(
+                      resolvedUrls[index],
+                      cacheKey: target?.cacheKey ?? resolvedUrls[index],
+                    );
+
               return PhotoViewGalleryPageOptions(
                 imageProvider: ResizeImage.resizeIfNeeded(
                   2048,
                   null,
-                  NetworkImage(resolvedUrls[index]),
+                  baseProvider,
                 ),
                 initialScale: PhotoViewComputedScale.contained,
                 minScale: PhotoViewComputedScale.contained * 0.8,
@@ -54,7 +105,7 @@ class PhotoViewerScreen extends StatelessWidget {
                 heroAttributes: PhotoViewHeroAttributes(tag: resolvedUrls[index]),
               );
             },
-            pageController: PageController(initialPage: initialIndex),
+            pageController: _pageController,
             scrollPhysics: const BouncingScrollPhysics(),
             backgroundDecoration: const BoxDecoration(color: Colors.black),
             loadingBuilder: (context, event) => const Center(

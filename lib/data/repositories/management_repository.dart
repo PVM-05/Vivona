@@ -29,9 +29,20 @@ class ManagementRepository {
     : _client = client ?? SupabaseConfig.client;
 
   Future<List<ResidentModel>> fetchResidents({String? role}) async {
-    var query = _client
-        .from('users')
-        .select('*, residents_apartments(*, apartments(*))');
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    var query = _client.from('users').select(
+          hasBuilding
+              ? '*, residents_apartments!inner(*, apartments!inner(*))'
+              : '*, residents_apartments(*, apartments(*))',
+        );
+
+    if (hasBuilding) {
+      query = query.eq(
+        'residents_apartments.apartments.building_id',
+        _defaultBuildingId,
+      );
+    }
 
     if (role != null) {
       query = query.eq('role', role);
@@ -526,23 +537,37 @@ class ManagementRepository {
     required List<File> proofFiles,
   }) async {
     if (proofFiles.isNotEmpty) {
-      await Future.wait(
-        List.generate(proofFiles.length, (i) async {
+      final uploadedPaths = <String>[];
+      try {
+        final uploadFutures = List.generate(proofFiles.length, (i) async {
           final file = proofFiles[i];
           final fileExt = file.path.split('.').last;
           final fileName =
               '$staffId/$issueId/proof_${DateTime.now().millisecondsSinceEpoch}_$i.$fileExt';
-
           await _client.storage.from('issue-images').upload(fileName, file);
+          uploadedPaths.add(fileName);
+          return fileName;
+        });
 
-          // Lưu trực tiếp object path vào cơ sở dữ liệu
-          await _client.from('issue_images').insert({
-            'issue_report_id': issueId,
-            'image_url': fileName,
-            'image_role': 'resolution_proof',
-          });
-        }),
-      );
+        final paths = await Future.wait(uploadFutures);
+        final rows = paths
+            .map(
+              (path) => {
+                'issue_report_id': issueId,
+                'image_url': path,
+                'image_role': 'resolution_proof',
+              },
+            )
+            .toList();
+        await _client.from('issue_images').insert(rows);
+      } catch (e) {
+        if (uploadedPaths.isNotEmpty) {
+          try {
+            await _client.storage.from('issue-images').remove(uploadedPaths);
+          } catch (_) {}
+        }
+        rethrow;
+      }
     }
 
     await updateIssueStatus(issueId, 'resolved', assignedStaffId: staffId);
@@ -725,8 +750,12 @@ class ManagementRepository {
         .from('audit_logs')
         .select('*, actor:actor_id(full_name)');
 
-    if (buildingId != null) {
-      query = query.eq('building_id', buildingId);
+    final effectiveBuildingId =
+        (buildingId != null && buildingId.isNotEmpty)
+            ? buildingId
+            : _defaultBuildingId;
+    if (effectiveBuildingId != null && effectiveBuildingId.isNotEmpty) {
+      query = query.eq('building_id', effectiveBuildingId);
     }
 
     if (entityName != null && entityName.isNotEmpty && entityName != 'all') {
@@ -743,9 +772,20 @@ class ManagementRepository {
   /// Lấy toàn bộ danh sách đánh giá dịch vụ sự cố cho Ban Quản Lý
 
   Future<List<IssueRatingModel>> fetchAllRatings() async {
-    final response = await _client
-        .from('issue_ratings')
-        .select('*, users:user_id(full_name)')
+    final hasBuilding =
+        _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
+    var query = _client.from('issue_ratings').select(
+          hasBuilding
+              ? '*, users:user_id(full_name), issue_reports!inner(apartments!inner(building_id))'
+              : '*, users:user_id(full_name)',
+        );
+    if (hasBuilding) {
+      query = query.eq(
+        'issue_reports.apartments.building_id',
+        _defaultBuildingId,
+      );
+    }
+    final response = await query
         .order('created_at', ascending: false)
         .range(0, 199);
 

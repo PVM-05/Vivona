@@ -94,8 +94,9 @@ final rawIssuesStreamProvider = StreamProvider<List<Map<String, dynamic>>>((ref)
 
   try {
     final suffix = activeBuildingId.isEmpty ? 'all' : activeBuildingId;
+    final instanceSuffix = DateTime.now().microsecondsSinceEpoch;
     channel = SupabaseConfig.client
-        .channel('mgmt_raw_issues_$suffix')
+        .channel('mgmt_raw_issues_${suffix}_$instanceSuffix')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',

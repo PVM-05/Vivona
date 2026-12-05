@@ -35,6 +35,15 @@ class _ManagementIssueDesktopTableState
   static const int _pageSize = 25;
 
   @override
+  void didUpdateWidget(covariant ManagementIssueDesktopTable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.issues.length != widget.issues.length ||
+        !identical(oldWidget.issues, widget.issues)) {
+      _currentPage = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final issues = widget.issues;
     final totalPages =

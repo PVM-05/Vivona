@@ -338,9 +338,14 @@ class _ResidentManagementScreenState
                   child: AppSearchField(
                     controller: _searchController,
                     hintText: 'Tìm theo tên, email, SĐT hoặc mã căn hộ...',
-                    onChanged: (val) =>
-                        setState(() => _searchQuery = val.toLowerCase().trim()),
-                    onClear: () => setState(() => _searchQuery = ''),
+                    onChanged: (val) => setState(() {
+                      _searchQuery = val.toLowerCase().trim();
+                      _currentPage = 0;
+                    }),
+                    onClear: () => setState(() {
+                      _searchQuery = '';
+                      _currentPage = 0;
+                    }),
                   ),
                 ),
                 AppSpacing.w16,
@@ -354,9 +359,14 @@ class _ResidentManagementScreenState
                 AppSearchField(
                   controller: _searchController,
                   hintText: 'Tìm theo tên, email, SĐT hoặc mã căn hộ...',
-                  onChanged: (val) =>
-                      setState(() => _searchQuery = val.toLowerCase().trim()),
-                  onClear: () => setState(() => _searchQuery = ''),
+                  onChanged: (val) => setState(() {
+                    _searchQuery = val.toLowerCase().trim();
+                    _currentPage = 0;
+                  }),
+                  onClear: () => setState(() {
+                    _searchQuery = '';
+                    _currentPage = 0;
+                  }),
                 ),
                 AppSpacing.h6,
                 Row(
@@ -386,7 +396,10 @@ class _ResidentManagementScreenState
                   'Vai trò: ${_getRoleLabel(_selectedRoleFilter)}',
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
-                onDeleted: () => setState(() => _selectedRoleFilter = 'all'),
+                onDeleted: () => setState(() {
+                  _selectedRoleFilter = 'all';
+                  _currentPage = 0;
+                }),
                 deleteIcon: const Icon(Icons.cancel, size: 16),
               ),
             ),
@@ -398,7 +411,10 @@ class _ResidentManagementScreenState
                   'Trạng thái: ${_getStatusLabel(_selectedStatusFilter)}',
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
-                onDeleted: () => setState(() => _selectedStatusFilter = 'all'),
+                onDeleted: () => setState(() {
+                  _selectedStatusFilter = 'all';
+                  _currentPage = 0;
+                }),
                 deleteIcon: const Icon(Icons.cancel, size: 16),
               ),
             ),
@@ -410,8 +426,10 @@ class _ResidentManagementScreenState
                   'Căn hộ: ${_selectedApartmentFilter == 'assigned' ? 'Đã gán' : 'Chưa gán'}',
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
-                onDeleted: () =>
-                    setState(() => _selectedApartmentFilter = 'all'),
+                onDeleted: () => setState(() {
+                  _selectedApartmentFilter = 'all';
+                  _currentPage = 0;
+                }),
                 deleteIcon: const Icon(Icons.cancel, size: 16),
               ),
             ),
@@ -427,6 +445,7 @@ class _ResidentManagementScreenState
                   _selectedRoleFilter = 'all';
                   _selectedStatusFilter = 'all';
                   _selectedApartmentFilter = 'all';
+                  _currentPage = 0;
                 });
               },
             ),

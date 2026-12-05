@@ -79,8 +79,9 @@ final _paymentTransactionsStreamProvider = StreamProvider<List<Map<String, dynam
     controller.add(const []);
 
     try {
+      final instanceSuffix = DateTime.now().microsecondsSinceEpoch;
       channel = SupabaseConfig.client
-          .channel('mgmt_payment_txns')
+          .channel('mgmt_payment_txns_$instanceSuffix')
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -143,21 +144,46 @@ final paymentTransactionsProvider = FutureProvider<List<PaymentTransactionModel>
         .toList();
   }
 
-  // Luồng Ban Quản Lý / Kế toán: lọc theo tòa nhà đang chọn ngay phía server bằng inner join
+  // Luồng Ban Quản Lý / Kế toán: lọc theo building_id (bao gồm cả giao dịch UNMATCHED chưa gắn căn hộ)
   final activeBuildingId = ref.watch(activeBuildingIdProvider);
   final hasBuilding = activeBuildingId.isNotEmpty;
-  final response = await (hasBuilding
-          ? SupabaseConfig.client
-              .from('payment_transactions')
-              .select('*, apartments!inner(building_id)')
-              .eq('apartments.building_id', activeBuildingId)
-          : SupabaseConfig.client
-              .from('payment_transactions')
-              .select('*, apartments(building_id)'))
-      .order('created_at', ascending: false)
-      .range(0, 299);
+  if (!hasBuilding) {
+    final response = await SupabaseConfig.client
+        .from('payment_transactions')
+        .select('*, apartments(building_id)')
+        .order('created_at', ascending: false)
+        .range(0, 299);
+    return (response as List)
+        .map((item) => PaymentTransactionModel.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+  }
 
-  return (response as List)
-      .map((item) => PaymentTransactionModel.fromJson(Map<String, dynamic>.from(item as Map)))
-      .toList();
+  final results = await Future.wait([
+    SupabaseConfig.client
+        .from('payment_transactions')
+        .select('*, apartments(building_id)')
+        .eq('building_id', activeBuildingId)
+        .order('created_at', ascending: false)
+        .range(0, 299),
+    SupabaseConfig.client
+        .from('payment_transactions')
+        .select('*, apartments!inner(building_id)')
+        .isFilter('building_id', null)
+        .eq('apartments.building_id', activeBuildingId)
+        .order('created_at', ascending: false)
+        .range(0, 99),
+  ]);
+
+  final mergedById = <String, PaymentTransactionModel>{};
+  for (final list in results) {
+    for (final item in (list as List)) {
+      final model = PaymentTransactionModel.fromJson(
+        Map<String, dynamic>.from(item as Map),
+      );
+      mergedById[model.id] = model;
+    }
+  }
+  final merged = mergedById.values.toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  return merged;
 });

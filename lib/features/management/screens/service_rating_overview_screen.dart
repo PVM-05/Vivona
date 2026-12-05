@@ -225,6 +225,7 @@ class _ServiceRatingOverviewScreenState
     final colorScheme = Theme.of(context).colorScheme;
     final isSelected = _selectedFilter == key;
     return FilterChip(
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       selected: isSelected,
       label: Text(label),
       labelStyle: context.labelMedium?.tabularFigures().copyWith(
@@ -256,7 +257,7 @@ class _ServiceRatingOverviewScreenState
     return AppCard(
       padding: AppSpacing.p16,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             spacing: 12,

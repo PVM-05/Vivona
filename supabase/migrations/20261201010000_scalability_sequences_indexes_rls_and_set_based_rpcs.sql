@@ -1096,6 +1096,12 @@ CREATE INDEX IF NOT EXISTS idx_visitor_tickets_building_status_created
 CREATE INDEX IF NOT EXISTS idx_invoices_status_due_date
     ON public.invoices (status, due_date);
 
+-- Clean-DB replay safeguard for columns existing on live DB before Migration #52
+ALTER TABLE public.equipment_maintenance_tasks
+    ADD COLUMN IF NOT EXISTS technician_id UUID REFERENCES public.users(id) ON DELETE SET NULL;
+ALTER TABLE public.vehicles
+    ADD COLUMN IF NOT EXISTS registered_by UUID REFERENCES public.users(id) ON DELETE SET NULL;
+
 -- Remaining 54 FK leading B-Tree indexes (achieving 0 unindexed single-column FKs in public)
 CREATE INDEX IF NOT EXISTS idx_accounting_periods_closed_by ON public.accounting_periods (closed_by);
 CREATE INDEX IF NOT EXISTS idx_amenity_bookings_booked_by ON public.amenity_bookings (booked_by);

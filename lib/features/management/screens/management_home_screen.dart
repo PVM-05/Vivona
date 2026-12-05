@@ -665,34 +665,43 @@ class _ManagementHomeScreenState extends ConsumerState<ManagementHomeScreen> {
     final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
 
     return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       decoration: BoxDecoration(
         color: cs.surface,
         border: Border(bottom: BorderSide(color: cs.outlineVariant)),
       ),
       child: Row(
         children: [
-          Text(
-            activeTabTitle,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
+          Flexible(
+            child: Text(
+              activeTabTitle,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           if (currentUser != null) ...[
             AppSpacing.w8,
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: roleColor.withValues(alpha: isDark ? 0.2 : 0.14),
-                borderRadius: AppRadius.r12,
-                border: Border.all(color: roleColor.withValues(alpha: 0.45)),
-              ),
-              child: Text(
-                currentUser.roleDisplayName,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: roleColor,
-                  fontWeight: FontWeight.bold,
+            Flexible(
+              flex: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: roleColor.withValues(alpha: isDark ? 0.2 : 0.14),
+                  borderRadius: AppRadius.r12,
+                  border: Border.all(color: roleColor.withValues(alpha: 0.45)),
+                ),
+                child: Text(
+                  currentUser.roleDisplayName,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: roleColor,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -730,6 +739,8 @@ class _ManagementHomeScreenState extends ConsumerState<ManagementHomeScreen> {
                 showFontSizeBottomSheet(context, ref);
               } else if (value == 'mfa') {
                 showMfaManagementDialog(context, ref);
+              } else if (value == 'password') {
+                context.push(AppRoutes.changePassword);
               } else if (value == 'logout') {
                 _showLogoutDialog(context);
               }
@@ -762,6 +773,16 @@ class _ManagementHomeScreenState extends ConsumerState<ManagementHomeScreen> {
                     Icon(Icons.verified_user_outlined, size: 20),
                     AppSpacing.w8,
                     Text('Bảo mật 2 lớp (2FA)'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'password',
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline, size: 20),
+                    AppSpacing.w8,
+                    Text('Đổi mật khẩu'),
                   ],
                 ),
               ),
@@ -855,6 +876,7 @@ class _ManagementHomeScreenState extends ConsumerState<ManagementHomeScreen> {
       color: Theme.of(context).colorScheme.primary,
       onRefresh: () async {
         HapticFeedback.lightImpact();
+        ref.invalidate(buildingDashboardKpisProvider);
         ref.invalidate(rawInvoicesStream);
         ref.invalidate(pendingIssuesCountProvider);
         ref.invalidate(pendingLinkRequestsCountProvider);

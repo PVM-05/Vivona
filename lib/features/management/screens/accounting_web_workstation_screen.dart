@@ -20,6 +20,7 @@ import '../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../core/widgets/role_guard.dart';
 import '../../../data/providers/accounting_providers.dart';
 import '../../../data/providers/accounting_workstation_provider.dart';
+import '../../../data/providers/building_provider.dart';
 import '../../../data/providers/payment_provider.dart';
 import '../widgets/accounting/accounting_sepay_reconciliation_view.dart';
 
@@ -36,7 +37,7 @@ class _AccountingWebWorkstationScreenState
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  InvoiceTableRowItem? _drawerInvoice;
+  String? _drawerInvoiceId;
   int? _sortColumnIndex;
   bool _sortAscending = true;
   int _currentTab = 0; // 0: Sổ công nợ, 1: Đối soát SePay
@@ -54,6 +55,7 @@ class _AccountingWebWorkstationScreenState
     setState(() {
       _sortColumnIndex = columnIndex;
       _sortAscending = ascending;
+      _currentPage = 0;
     });
   }
 
@@ -165,78 +167,126 @@ class _AccountingWebWorkstationScreenState
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String>(activeBuildingIdProvider, (_, _) {
+      if (mounted) {
+        setState(() {
+          _currentPage = 0;
+          _drawerInvoiceId = null;
+        });
+      }
+      ref.read(selectedInvoiceIdsProvider.notifier).clear();
+    });
+
     final rowsAsync = ref.watch(accountingWorkstationRowsProvider);
     final summary = ref.watch(accountingWorkstationSummaryProvider);
     final filter = ref.watch(accountingWorkstationFilterProvider);
     final selectedIds = ref.watch(selectedInvoiceIdsProvider);
     final periods = ref.watch(accountingWorkstationAvailablePeriodsProvider);
     final isNarrow = MediaQuery.sizeOf(context).width < 600;
+    final visibleRows = rowsAsync.value ?? const <InvoiceTableRowItem>[];
+    final visibleIds = visibleRows.map((r) => r.id).toSet();
+    final visibleSelectedIds =
+        selectedIds.where((id) => visibleIds.contains(id)).toSet();
+    InvoiceTableRowItem? liveDrawerRow;
+    if (_currentTab == 0 && _drawerInvoiceId != null) {
+      for (final r in visibleRows) {
+        if (r.id == _drawerInvoiceId) {
+          liveDrawerRow = r;
+          break;
+        }
+      }
+    }
 
     return RoleGuard(
       permission: AppPermissions.accountingWorkstation,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.slash): () {
-            _searchFocusNode.requestFocus();
-          },
-          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
-            _searchFocusNode.requestFocus();
-          },
-          const SingleActivator(LogicalKeyboardKey.escape): () {
+      child: Focus(
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          final hw = HardwareKeyboard.instance;
+
+          if (key == LogicalKeyboardKey.escape) {
             if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) {
               Navigator.of(context).maybePop();
-            } else if (selectedIds.isNotEmpty) {
-              ref.read(selectedInvoiceIdsProvider.notifier).clear();
+              return KeyEventResult.handled;
             }
-          },
+            if (visibleSelectedIds.isNotEmpty) {
+              ref.read(selectedInvoiceIdsProvider.notifier).clear();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          }
+
+          if (_currentTab != 0) return KeyEventResult.ignored;
+
+          if (key == LogicalKeyboardKey.keyK &&
+              (hw.isControlPressed || hw.isMetaPressed)) {
+            _searchFocusNode.requestFocus();
+            return KeyEventResult.handled;
+          }
+
+          if (key == LogicalKeyboardKey.slash &&
+              !hw.isControlPressed &&
+              !hw.isMetaPressed &&
+              !hw.isAltPressed) {
+            final primaryFocusWidget = FocusManager.instance.primaryFocus?.context?.widget;
+            final isTypingInTextField =
+                _searchFocusNode.hasFocus || primaryFocusWidget is EditableText;
+            if (!isTypingInTextField) {
+              _searchFocusNode.requestFocus();
+              return KeyEventResult.handled;
+            }
+          }
+
+          return KeyEventResult.ignored;
         },
         child: Scaffold(
           key: _scaffoldKey,
-          endDrawer: _drawerInvoice != null
-              ? _buildInvoiceDetailDrawer(context, _drawerInvoice!)
+          endDrawer: liveDrawerRow != null
+              ? _buildInvoiceDetailDrawer(context, liveDrawerRow)
               : null,
           appBar: Navigator.of(context).canPop()
               ? AppBar(title: const Text('Bàn Kế Toán & Đối Soát'))
               : null,
-        body: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(accountingWorkstationRawInvoicesProvider);
-            ref.invalidate(paymentTransactionsProvider);
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: isNarrow ? AppSpacing.p16 : AppSpacing.p24,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. Header & Actions Bar
-                _buildHeader(context, rowsAsync.value ?? []),
-                AppSpacing.h16,
-
-                // 1b. Tab Bar chuyển đổi chế độ xem
-                _buildTabBar(),
-
-                if (_currentTab == 0) ...[
-                  // 2. Top KPI Strip
-                  _buildKpiStrip(summary),
-                  AppSpacing.h24,
-
-                  // 3. Filter Bar
-                  _buildFilterBar(filter, periods),
+          body: RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(accountingWorkstationRawInvoicesProvider);
+              ref.invalidate(paymentTransactionsProvider);
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: isNarrow ? AppSpacing.p16 : AppSpacing.p24,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. Header & Actions Bar
+                  _buildHeader(context, visibleRows),
                   AppSpacing.h16,
 
-                  // 4. Bulk Action Bar (hiện khi có ít nhất 1 dòng được chọn)
-                  if (selectedIds.isNotEmpty) ...[
-                    _buildBulkActionBar(selectedIds, rowsAsync.value ?? []),
-                    AppSpacing.h16,
-                  ],
+                  // 1b. Tab Bar chuyển đổi chế độ xem
+                  _buildTabBar(),
 
-                  // 5. Main Table Card
-                  _buildMainTableCard(rowsAsync, selectedIds),
-                ] else ...[
-                  // Chế độ Đối Soát SePay & Giao dịch chưa khớp
-                  const AccountingSepayReconciliationView(),
-                ],
+                  if (_currentTab == 0) ...[
+                    // 2. Top KPI Strip
+                    _buildKpiStrip(summary),
+                    AppSpacing.h24,
+
+                    // 3. Filter Bar
+                    _buildFilterBar(filter, periods),
+                    AppSpacing.h16,
+
+                    // 4. Bulk Action Bar (hiện khi có ít nhất 1 dòng đang hiển thị được chọn)
+                    if (visibleSelectedIds.isNotEmpty) ...[
+                      _buildBulkActionBar(visibleSelectedIds, visibleRows),
+                      AppSpacing.h16,
+                    ],
+
+                    // 5. Main Table Card
+                    _buildMainTableCard(rowsAsync, visibleSelectedIds),
+                  ] else ...[
+                    // Chế độ Đối Soát SePay & Giao dịch chưa khớp
+                    const AccountingSepayReconciliationView(),
+                  ],
                 ],
               ),
             ),
@@ -538,6 +588,9 @@ class _AccountingWebWorkstationScreenState
             hintText: 'Tìm theo mã căn hộ, tên cư dân hoặc mã VietQR (nhấn /)...',
             padding: EdgeInsets.zero,
             onChanged: (val) {
+              if (_currentPage != 0) {
+                setState(() => _currentPage = 0);
+              }
               ref.read(accountingWorkstationFilterProvider.notifier).state =
                   filter.copyWith(searchQuery: val);
             },
@@ -569,6 +622,9 @@ class _AccountingWebWorkstationScreenState
               ),
             ],
             onChanged: (val) {
+              if (_currentPage != 0) {
+                setState(() => _currentPage = 0);
+              }
               ref.read(accountingWorkstationFilterProvider.notifier).state =
                   filter.copyWith(period: val, clearPeriod: val == null);
             },
@@ -616,6 +672,9 @@ class _AccountingWebWorkstationScreenState
               ),
             ],
             onChanged: (val) {
+              if (_currentPage != 0) {
+                setState(() => _currentPage = 0);
+              }
               ref.read(accountingWorkstationFilterProvider.notifier).state =
                   filter.copyWith(status: val, clearStatus: val == null);
             },
@@ -798,12 +857,15 @@ class _AccountingWebWorkstationScreenState
                       dataRowMaxHeight: 68,
                       showCheckboxColumn: true,
                       onSelectAll: (val) {
+                        final pageIds = pagedRows.map((e) => e.id).toSet();
+                        final notifier =
+                            ref.read(selectedInvoiceIdsProvider.notifier);
                         if (val == true) {
-                          ref
-                              .read(selectedInvoiceIdsProvider.notifier)
-                              .selectAll(sortedRows.map((e) => e.id));
+                          notifier.selectAll({...selectedIds, ...pageIds});
                         } else {
-                          ref.read(selectedInvoiceIdsProvider.notifier).clear();
+                          notifier.selectAll(
+                            selectedIds.where((id) => !pageIds.contains(id)),
+                          );
                         }
                       },
                   columns: [
@@ -893,7 +955,7 @@ class _AccountingWebWorkstationScreenState
                         DataCell(
                           InkWell(
                             onTap: () {
-                              setState(() => _drawerInvoice = row);
+                              setState(() => _drawerInvoiceId = row.id);
                               _scaffoldKey.currentState?.openEndDrawer();
                             },
                             borderRadius: AppRadius.r6,
@@ -1080,27 +1142,44 @@ class _AccountingWebWorkstationScreenState
                 ],
               ),
               const Divider(),
-              AppSpacing.h12,
-              _drawerInfoRow(context, 'Căn hộ', row.apartmentCode),
-              _drawerInfoRow(context, 'Cư dân', row.residentName),
-              _drawerInfoRow(context, 'Kỳ thu', row.period),
-              _drawerInfoRow(context, 'Tổng tiền', row.formattedAmount),
-              _drawerInfoRow(context, 'Hạn nộp', row.formattedDueDate),
-              _drawerInfoRow(context, 'Ngày nộp / thu', row.formattedPaidAt),
-              _drawerInfoRow(context, 'Mã VietQR', row.vietQrCode),
-              AppSpacing.h12,
-              Row(
-                children: [
-                  Text(
-                    'Trạng thái: ',
-                    style: context.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _drawerInfoRow(context, 'Căn hộ', row.apartmentCode),
+                      _drawerInfoRow(context, 'Cư dân', row.residentName),
+                      _drawerInfoRow(context, 'Kỳ thu', row.period),
+                      _drawerInfoRow(context, 'Tổng tiền', row.formattedAmount),
+                      _drawerInfoRow(context, 'Hạn nộp', row.formattedDueDate),
+                      _drawerInfoRow(
+                        context,
+                        'Ngày nộp / thu',
+                        row.formattedPaidAt,
+                      ),
+                      _drawerInfoRow(context, 'Mã VietQR', row.vietQrCode),
+                      AppSpacing.h12,
+                      Row(
+                        children: [
+                          Text(
+                            'Trạng thái: ',
+                            style: context.bodyMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          _buildStatusChip(
+                            context,
+                            row.status,
+                            row.displayStatus,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  _buildStatusChip(context, row.status, row.displayStatus),
-                ],
+                ),
               ),
-              const Spacer(),
+              AppSpacing.h12,
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(

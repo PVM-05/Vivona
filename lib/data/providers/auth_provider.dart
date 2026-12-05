@@ -147,7 +147,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     try {
       await _ref.read(offlineSyncManagerProvider).resetForSignOut();
     } catch (_) {}
-    AppStorageImage.clearCache();
+    await AppStorageImage.clearCache();
   }
 
   Future<void> login(String email, String password) async {

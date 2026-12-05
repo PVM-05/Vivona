@@ -12,6 +12,8 @@ const corsHeaders = {
 };
 
 const VNPAY_CONFIG_TTL_MS = 60 * 1000;
+const RPC_TIMEOUT_MS = 10000;
+const MAX_CACHE_ENTRIES = 200;
 let cachedSupabase: SupabaseClient | null = null;
 let cachedSupabaseKey = "";
 const hmacKeyCache = new Map<string, CryptoKey>();
@@ -20,10 +22,22 @@ const vnpayConfigCache = new Map<
   { tmnCode: string; vnpayActive: boolean; hashSecret: string; expiresAt: number }
 >();
 
+function encodeVnpayParam(val: string): string {
+  return encodeURIComponent(val).replace(/%20/g, "+");
+}
+
 function getServiceSupabaseClient(url: string, serviceKey: string): SupabaseClient {
   const key = `${url}:${serviceKey}`;
   if (!cachedSupabase || cachedSupabaseKey !== key) {
-    cachedSupabase = createClient(url, serviceKey);
+    cachedSupabase = createClient(url, serviceKey, {
+      global: {
+        fetch: (input, init) =>
+          fetch(input, {
+            ...init,
+            signal: init?.signal ?? AbortSignal.timeout(RPC_TIMEOUT_MS),
+          }),
+      },
+    });
     cachedSupabaseKey = key;
   }
   return cachedSupabase;
@@ -82,8 +96,7 @@ async function getCachedVnpayBuildingConfig(
     return null;
   }
 
-  const hashSecret =
-    secretRes.data?.vnpay_hash_secret || Deno.env.get("VNPAY_HASH_SECRET") || "";
+  const hashSecret = secretRes.data?.vnpay_hash_secret || "";
   if (!hashSecret) {
     return {
       tmnCode: paymentConfig.vnpay_tmn_code,
@@ -98,6 +111,10 @@ async function getCachedVnpayBuildingConfig(
     hashSecret,
     expiresAt: Date.now() + VNPAY_CONFIG_TTL_MS,
   };
+  if (vnpayConfigCache.size >= MAX_CACHE_ENTRIES && !vnpayConfigCache.has(buildingId)) {
+    const firstKey = vnpayConfigCache.keys().next().value;
+    if (firstKey) vnpayConfigCache.delete(firstKey);
+  }
   vnpayConfigCache.set(buildingId, entry);
   return entry;
 }
@@ -178,20 +195,88 @@ serve(async (req: Request) => {
       });
     }
 
-    // 3. Truy vấn thông tin Hóa đơn
-    const { data: invoice, error: invoiceErr } = await supabase
-      .from("invoices")
-      .select("id, total_amount, payment_code, status, apartment_id")
-      .eq("id", invoiceId)
-      .maybeSingle();
+    // 3. Kiểm tra trạng thái tài khoản + truy vấn Hóa đơn & Tòa nhà trước khi kiểm tra RBAC
+    const [userRes, invoiceRes] = await Promise.all([
+      supabase
+        .from("users")
+        .select("is_active, is_locked")
+        .eq("id", userId)
+        .maybeSingle(),
+      supabase
+        .from("invoices")
+        .select("id, total_amount, payment_code, status, apartment_id, apartments(building_id)")
+        .eq("id", invoiceId)
+        .maybeSingle(),
+    ]);
 
-    if (invoiceErr || !invoice) {
+    if (userRes.error || !userRes.data || userRes.data.is_active !== true || userRes.data.is_locked === true) {
+      return new Response(JSON.stringify({ error: "Tài khoản của bạn đã bị khóa hoặc chưa được kích hoạt" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const invoice = invoiceRes.data;
+    if (invoiceRes.error || !invoice) {
       return new Response(JSON.stringify({ error: "Không tìm thấy hóa đơn tương ứng" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    const aptRel = (invoice as { apartments?: { building_id?: string } | Array<{ building_id?: string }> }).apartments;
+    const buildingId = Array.isArray(aptRel) ? aptRel[0]?.building_id : aptRel?.building_id;
+    if (!buildingId) {
+      return new Response(JSON.stringify({ error: "Căn hộ không gắn với tòa nhà hợp lệ" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 4. Kiểm tra RBAC / sở hữu căn hộ TRƯỚC khi truy vấn số liệu thanh toán & bí mật tòa nhà
+    const rbacRes = await supabase.rpc("has_building_role", {
+      p_building_id: buildingId,
+      p_required_roles: ["admin", "management", "manager", "owner", "accountant"],
+      p_user_id: userId,
+    });
+
+    if (rbacRes.error) {
+      console.error("[create-vnpay-url RBAC error]:", rbacRes.error);
+      return new Response(JSON.stringify({ error: "Lỗi xác thực quyền thanh toán" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const isStaffOrManagement = rbacRes.data === true;
+
+    if (!isStaffOrManagement) {
+      const { data: linkRecord, error: linkErr } = await supabase
+        .from("residents_apartments")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("apartment_id", invoice.apartment_id)
+        .eq("status", "active")
+        .limit(1)
+        .maybeSingle();
+
+      if (linkErr) {
+        console.error("[create-vnpay-url resident link error]:", linkErr);
+        return new Response(JSON.stringify({ error: "Lỗi kiểm tra quyền căn hộ" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      if (!linkRecord) {
+        return new Response(JSON.stringify({ error: "Bạn không có quyền thực hiện thanh toán cho căn hộ này" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    // 5. Kiểm tra trạng thái hóa đơn hợp lệ để thanh toán
     if (invoice.status === "paid") {
       return new Response(JSON.stringify({ error: "Hóa đơn này đã được thanh toán toàn bộ" }), {
         status: 400,
@@ -199,7 +284,13 @@ serve(async (req: Request) => {
       });
     }
 
-    // Bắt buộc hóa đơn phải có mã thanh toán hợp lệ để làm vnp_TxnRef
+    if (!["unpaid", "pending", "overdue"].includes(String(invoice.status))) {
+      return new Response(JSON.stringify({ error: "Trạng thái hóa đơn hiện tại không cho phép thanh toán trực tuyến" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (!invoice.payment_code || invoice.payment_code.trim().length === 0) {
       return new Response(JSON.stringify({ error: "Hóa đơn chưa có mã thanh toán hợp lệ (payment_code)" }), {
         status: 400,
@@ -207,24 +298,20 @@ serve(async (req: Request) => {
       });
     }
 
-    // 4 & 6. Song song truy vấn tòa nhà của căn hộ và giao dịch đã thanh toán
-    const [aptRes, paidTxnsRes] = await Promise.all([
-      supabase
-        .from("apartments")
-        .select("building_id")
-        .eq("id", invoice.apartment_id)
-        .maybeSingle(),
+    // 6. Song song tính số tiền còn lại & nạp cấu hình VNPay của tòa nhà (chỉ sau khi RBAC pass)
+    const [paidTxnsRes, vnpayConfig] = await Promise.all([
       supabase
         .from("payment_transactions")
         .select("amount")
         .eq("invoice_id", invoiceId)
         .in("status", ["SUCCESS", "PARTIAL_PAID"]),
+      getCachedVnpayBuildingConfig(supabase, buildingId),
     ]);
 
-    const buildingId = aptRes.data?.building_id;
-    if (!buildingId) {
-      return new Response(JSON.stringify({ error: "Căn hộ không gắn với tòa nhà hợp lệ" }), {
-        status: 400,
+    if (paidTxnsRes.error) {
+      console.error("[create-vnpay-url paidTxns error]:", paidTxnsRes.error);
+      return new Response(JSON.stringify({ error: "Không thể xác minh số dư đã thanh toán của hóa đơn" }), {
+        status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -241,37 +328,6 @@ serve(async (req: Request) => {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
-    }
-
-    // 5 & 7. Song song kiểm tra RBAC has_building_role và nạp cấu hình VNPay (đã cache 60s)
-    const [rbacRes, vnpayConfig] = await Promise.all([
-      supabase.rpc("has_building_role", {
-        p_building_id: buildingId,
-        p_required_roles: ["admin", "management", "manager", "owner", "accountant"],
-        p_user_id: userId,
-      }),
-      getCachedVnpayBuildingConfig(supabase, buildingId),
-    ]);
-
-    const isStaffOrManagement = rbacRes.data === true;
-
-    if (!isStaffOrManagement) {
-      // Nếu không phải nhân sự tài chính của chính tòa nhà này, bắt buộc phải là cư dân active thuộc căn hộ của hóa đơn
-      const { data: linkRecord } = await supabase
-        .from("residents_apartments")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("apartment_id", invoice.apartment_id)
-        .eq("status", "active")
-        .limit(1)
-        .maybeSingle();
-
-      if (!linkRecord) {
-        return new Response(JSON.stringify({ error: "Bạn không có quyền thực hiện thanh toán cho căn hộ này" }), {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
     }
 
     if (!vnpayConfig || !vnpayConfig.vnpayActive || !vnpayConfig.tmnCode) {
@@ -329,8 +385,8 @@ serve(async (req: Request) => {
     for (const key of sortedKeys) {
       const val = params[key];
       if (val !== undefined && val !== null && val.length > 0) {
-        signPairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
-        queryPairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+        signPairs.push(`${encodeVnpayParam(key)}=${encodeVnpayParam(val)}`);
+        queryPairs.push(`${encodeVnpayParam(key)}=${encodeVnpayParam(val)}`);
       }
     }
 
@@ -341,7 +397,7 @@ serve(async (req: Request) => {
     const isSandbox = Deno.env.get("VNPAY_IS_SANDBOX") !== "false";
     const baseEndpoint = isSandbox
       ? "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
-      : "https://vnpayment.vn/paymentv2/vpcpay.html";
+      : "https://pay.vnpayment.vn/vpcpay.html";
 
     const paymentUrl = `${baseEndpoint}?${queryPairs.join("&")}`;
 
@@ -360,7 +416,7 @@ serve(async (req: Request) => {
   } catch (err: any) {
     console.error("[create-vnpay-url error]:", err);
     return new Response(
-      JSON.stringify({ error: err.message || "Lỗi xử lý nội bộ máy chủ khi tạo liên kết VNPay" }),
+      JSON.stringify({ error: "Lỗi xử lý nội bộ máy chủ khi tạo liên kết VNPay" }),
       {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

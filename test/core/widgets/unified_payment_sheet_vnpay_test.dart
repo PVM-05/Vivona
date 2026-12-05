@@ -213,7 +213,7 @@ void main() {
         invoiceId: 'inv-test-01',
         isSandbox: false,
       );
-      expect(prodUrl, contains('https://pay.vnpayment.vn/paymentv2/vpcpay.html'));
+      expect(prodUrl, contains('https://pay.vnpayment.vn/vpcpay.html'));
     });
   });
 }

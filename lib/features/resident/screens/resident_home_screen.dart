@@ -1,5 +1,6 @@
 import '../../../core/widgets/lazy_indexed_stack.dart';
 import '../../../core/widgets/sync_status_bar.dart';
+import '../../../core/sync/sync_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -322,12 +323,20 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
     final personalization = ref.watch(homePersonalizationProvider);
     final fullName = user?.fullName ?? 'Cư dân';
 
+    final hasEmergencyBanner = ref.watch(
+      activeEmergencyAnnouncementsProvider.select((list) => list.isNotEmpty),
+    );
+    final hasSyncBanner = ref.watch(
+      syncStateProvider.select((asyncState) {
+        final s = asyncState.valueOrNull;
+        return s != null && (!s.isOnline || s.pendingCount > 0 || s.isSyncing);
+      }),
+    );
+    final hasTopBanner = hasEmergencyBanner || hasSyncBanner;
+
     return Column(
       children: [
-        const SafeArea(
-          bottom: false,
-          child: StickyEmergencyBar(),
-        ),
+        const StickyEmergencyBar(),
         Expanded(
           child: RefreshIndicator(
             color: AppTheme.primary,
@@ -354,6 +363,7 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
                 ),
               ),
               child: SafeArea(
+                top: !hasTopBanner,
                 bottom: false,
                 child: Center(
                   child: ConstrainedBox(

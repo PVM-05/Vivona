@@ -11,6 +11,8 @@ const corsHeaders = {
 };
 
 const IPN_CONFIG_TTL_MS = 60 * 1000;
+const RPC_TIMEOUT_MS = 10000;
+const MAX_CACHE_ENTRIES = 200;
 let cachedSupabase: SupabaseClient | null = null;
 let cachedSupabaseKey = "";
 const hmacKeyCache = new Map<string, CryptoKey>();
@@ -19,10 +21,22 @@ const tmnConfigCache = new Map<
   { verifiedBuildingId: string; hashSecret: string; expiresAt: number }
 >();
 
+function encodeVnpayParam(val: string): string {
+  return encodeURIComponent(val).replace(/%20/g, "+");
+}
+
 function getServiceSupabaseClient(url: string, serviceKey: string): SupabaseClient {
   const key = `${url}:${serviceKey}`;
   if (!cachedSupabase || cachedSupabaseKey !== key) {
-    cachedSupabase = createClient(url, serviceKey);
+    cachedSupabase = createClient(url, serviceKey, {
+      global: {
+        fetch: (input, init) =>
+          fetch(input, {
+            ...init,
+            signal: init?.signal ?? AbortSignal.timeout(RPC_TIMEOUT_MS),
+          }),
+      },
+    });
     cachedSupabaseKey = key;
   }
   return cachedSupabase;
@@ -75,6 +89,7 @@ async function resolveVerifiedBuildingAndSecret(
     .from("building_payment_configs")
     .select("building_id, vnpay_is_active")
     .eq("vnpay_tmn_code", tmnCode)
+    .eq("is_active", true)
     .eq("vnpay_is_active", true)
     .limit(1)
     .maybeSingle();
@@ -98,12 +113,16 @@ async function resolveVerifiedBuildingAndSecret(
     hashSecret: secretData.vnpay_hash_secret as string,
     expiresAt: Date.now() + IPN_CONFIG_TTL_MS,
   };
+  if (tmnConfigCache.size >= MAX_CACHE_ENTRIES && !tmnConfigCache.has(tmnCode)) {
+    const firstKey = tmnConfigCache.keys().next().value;
+    if (firstKey) tmnConfigCache.delete(firstKey);
+  }
   tmnConfigCache.set(tmnCode, entry);
   return entry;
 }
 
 /**
- * Tạo chuỗi hash data chuẩn hóa từ danh sách tham số VNPay
+ * Tạo chuỗi hash data chuẩn hóa từ danh sách tham số VNPay (dùng '+' cho khoảng trắng)
  */
 function buildVnpaySignData(params: Record<string, string>): string {
   const sortedKeys = Object.keys(params)
@@ -114,7 +133,7 @@ function buildVnpaySignData(params: Record<string, string>): string {
   for (const key of sortedKeys) {
     const val = params[key];
     if (val !== undefined && val !== null && val.length > 0) {
-      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+      pairs.push(`${encodeVnpayParam(key)}=${encodeVnpayParam(val)}`);
     }
   }
   return pairs.join("&");
@@ -124,6 +143,13 @@ serve(async (req: Request) => {
   // Xử lý Preflight CORS Request
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (req.method !== "GET" && req.method !== "POST") {
+    return new Response(
+      JSON.stringify({ RspCode: "99", Message: "Method not allowed" }),
+      { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
   }
 
   try {
@@ -145,11 +171,16 @@ serve(async (req: Request) => {
         });
       } else if (contentType.includes("application/json")) {
         const json = await req.json();
+        if (!json || typeof json !== "object" || Array.isArray(json)) {
+          return new Response(
+            JSON.stringify({ RspCode: "99", Message: "Invalid JSON payload" }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         for (const [key, val] of Object.entries(json)) {
           params[key] = String(val);
         }
       } else {
-        // Dự phòng query string trên URL nếu POST body rỗng
         url.searchParams.forEach((val, key) => {
           params[key] = val;
         });
@@ -163,7 +194,8 @@ serve(async (req: Request) => {
     const txnRef = params["vnp_TxnRef"] || "";
     const amountStr = params["vnp_Amount"] || "0";
     const orderInfo = params["vnp_OrderInfo"] || "";
-    const transactionNo = params["vnp_TransactionNo"] || txnRef;
+    const rawTxNo = params["vnp_TransactionNo"];
+    const transactionNo = rawTxNo && rawTxNo !== "0" ? rawTxNo : txnRef;
 
     if (!secureHash) {
       console.error("[VNPay IPN]: Thiếu tham số chữ ký vnp_SecureHash");
@@ -230,7 +262,13 @@ serve(async (req: Request) => {
 
     // 6. Số tiền VNPay trả về nhân 100 lần (VND * 100)
     const amount = Number(amountStr) / 100;
-    const basePaymentCode = txnRef.split("_")[0] || txnRef;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return new Response(
+        JSON.stringify({ RspCode: "04", Message: "Invalid amount" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const basePaymentCode = txnRef.replace(/_\d{8}$/, "") || txnRef;
 
     // 7. Gọi RPC `process_bank_payment_webhook` kèm verified_building_id chống Cross-Tenant Spoofing
     const { data: rpcResult, error: rpcError } = await supabase.rpc(
@@ -253,7 +291,7 @@ serve(async (req: Request) => {
     if (rpcError) {
       console.error("[VNPay IPN RPC Error]:", rpcError);
       return new Response(
-        JSON.stringify({ RspCode: "99", Message: rpcError.message || "Loi khi cap nhat hoa don" }),
+        JSON.stringify({ RspCode: "99", Message: "Loi he thong khi cap nhat hoa don" }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -281,7 +319,7 @@ serve(async (req: Request) => {
   } catch (err: any) {
     console.error("[VNPay IPN Exception]:", err);
     return new Response(
-      JSON.stringify({ RspCode: "99", Message: err.message || "Loi he thong khong xac dinh" }),
+      JSON.stringify({ RspCode: "99", Message: "Loi he thong khong xac dinh" }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

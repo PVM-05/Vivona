@@ -269,6 +269,7 @@ class RevenueTrendChart extends ConsumerWidget {
                           foregroundColor: AppTheme.primary,
                         ),
                         onPressed: () {
+                          ref.invalidate(buildingDashboardKpisProvider);
                           ref.invalidate(rawInvoicesStream);
                           ref.invalidate(monthlyRevenueTrendProvider);
                         },

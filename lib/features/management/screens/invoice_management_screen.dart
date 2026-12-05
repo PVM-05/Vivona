@@ -302,10 +302,16 @@ class _InvoiceManagementScreenState
       controller: _searchController,
       hintText: 'Tìm theo căn hộ (VD: A0110, B0502)...',
       onChanged: (val) {
-        setState(() => _searchQuery = val.trim());
+        setState(() {
+          _searchQuery = val.trim();
+          _currentPage = 0;
+        });
       },
       onClear: () {
-        setState(() => _searchQuery = '');
+        setState(() {
+          _searchQuery = '';
+          _currentPage = 0;
+        });
       },
     );
 

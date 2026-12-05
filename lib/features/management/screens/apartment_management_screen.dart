@@ -432,6 +432,7 @@ class _ApartmentManagementScreenState
                         setState(() {
                           _selectedBuilding = null;
                           _selectedFloor = null;
+                          _currentPage = 0;
                         });
                       }
                     },
@@ -458,6 +459,7 @@ class _ApartmentManagementScreenState
                         setState(() {
                           _selectedBuilding = selected ? b : null;
                           _selectedFloor = null;
+                          _currentPage = 0;
                         });
                       },
                     ),
@@ -498,7 +500,10 @@ class _ApartmentManagementScreenState
                     selected: _selectedFloor == null,
                     onSelected: (selected) {
                       if (selected) {
-                        setState(() => _selectedFloor = null);
+                        setState(() {
+                          _selectedFloor = null;
+                          _currentPage = 0;
+                        });
                       }
                     },
                   ),
@@ -522,7 +527,10 @@ class _ApartmentManagementScreenState
                             : FontWeight.normal,
                       ),
                       onSelected: (selected) {
-                        setState(() => _selectedFloor = selected ? floor : null);
+                        setState(() {
+                          _selectedFloor = selected ? floor : null;
+                          _currentPage = 0;
+                        });
                       },
                     ),
                   );
@@ -553,6 +561,7 @@ class _ApartmentManagementScreenState
               _selectedBuilding = null;
               _selectedFloor = null;
               _statusFilter = 'all';
+              _currentPage = 0;
             });
           },
         ),

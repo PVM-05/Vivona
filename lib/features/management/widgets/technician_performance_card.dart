@@ -101,8 +101,8 @@ class TechnicianPerformanceCard extends ConsumerWidget {
 
         final theme = Theme.of(context);
         final isDark = theme.brightness == Brightness.dark;
-        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-        final cardHeight = (132.0 * textScale).clamp(132.0, 180.0);
+        final warningAccent = AppTheme.getSemanticWarning(context);
+        final successAccent = AppTheme.getSemanticSuccess(context);
         final itemBgColor = isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade50;
         final itemBorderColor = isDark ? theme.dividerColor.withValues(alpha: 0.15) : Colors.grey.shade200;
 
@@ -116,127 +116,143 @@ class TechnicianPerformanceCard extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppTheme.warning.withValues(alpha: 0.15),
+                      color: warningAccent.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.analytics_outlined, color: AppTheme.warning, size: 20),
+                    child: Icon(Icons.analytics_outlined, color: warningAccent, size: 20),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Hiệu suất kỹ thuật viên',
-                    style: context.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: Text(
+                      'Hiệu suất kỹ thuật viên',
+                      overflow: TextOverflow.ellipsis,
+                      style: context.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                height: cardHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: stats.length,
-                  separatorBuilder: (context, index) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final item = stats[index];
-                    final completionRate = item.totalAssigned > 0
-                        ? (item.resolvedCount / item.totalAssigned * 100).toStringAsFixed(0)
-                        : '0';
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: List.generate(stats.length, (index) {
+                      final item = stats[index];
+                      final completionRate = item.totalAssigned > 0
+                          ? (item.resolvedCount / item.totalAssigned * 100).toStringAsFixed(0)
+                          : '0';
 
-                    return Container(
-                      width: 220,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: itemBgColor,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: itemBorderColor),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const CircleAvatar(
-                                radius: 12,
-                                backgroundColor: AppTheme.primary,
-                                child: Icon(Icons.person, size: 14, color: Colors.white),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  item.staffName,
-                                  style: context.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                                  overflow: TextOverflow.ellipsis,
+                      return Container(
+                        width: 220,
+                        margin: EdgeInsets.only(
+                          right: index == stats.length - 1 ? 0 : 12,
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: itemBgColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: itemBorderColor),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                const CircleAvatar(
+                                  radius: 12,
+                                  backgroundColor: AppTheme.primary,
+                                  child: Icon(Icons.person, size: 14, color: Colors.white),
                                 ),
-                              ),
-                              if (item.ratingCount > 0) ...[
-                                const SizedBox(width: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.amber.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    item.staffName,
+                                    style: context.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                ),
+                                if (item.ratingCount > 0) ...[
+                                  const SizedBox(width: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: warningAccent.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.star_rate_rounded, size: 12, color: warningAccent),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          item.avgRating.toStringAsFixed(1),
+                                          style: context.labelSmall?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: warningAccent,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                runSpacing: 6,
+                                spacing: 12,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Icon(Icons.star_rate_rounded, size: 12, color: Colors.amber),
-                                      const SizedBox(width: 2),
                                       Text(
-                                        item.avgRating.toStringAsFixed(1),
+                                        'Đã xử lý',
                                         style: context.labelSmall?.copyWith(
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${item.resolvedCount}/${item.totalAssigned} ($completionRate%)',
+                                        style: context.bodyMedium?.copyWith(
                                           fontWeight: FontWeight.bold,
-                                          color: Colors.amber,
+                                          color: successAccent,
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            runSpacing: 6,
-                            spacing: 12,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Đã xử lý',
-                                    style: context.labelSmall?.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${item.resolvedCount}/${item.totalAssigned} ($completionRate%)',
-                                    style: context.bodyMedium?.copyWith(fontWeight: FontWeight.bold, color: AppTheme.success),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'TG trung bình',
+                                        style: context.labelSmall?.copyWith(
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      Text(
+                                        item.avgResolutionHours < 1
+                                            ? '${(item.avgResolutionHours * 60).toStringAsFixed(0)} phút'
+                                            : '${item.avgResolutionHours.toStringAsFixed(1)} giờ',
+                                        style: context.bodyMedium?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: warningAccent,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    'TG trung bình',
-                                    style: context.labelSmall?.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    item.avgResolutionHours < 1
-                                        ? '${(item.avgResolutionHours * 60).toStringAsFixed(0)} phút'
-                                        : '${item.avgResolutionHours.toStringAsFixed(1)} giờ',
-                                    style: context.bodyMedium?.copyWith(fontWeight: FontWeight.bold, color: AppTheme.warning),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               ),
             ],

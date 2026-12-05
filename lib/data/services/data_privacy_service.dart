@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/utils/background_worker.dart';
+import '../../core/utils/cross_platform_file_export.dart';
 import '../models/user_model.dart';
 
 /// Interface nguồn dữ liệu phục vụ các quyền PDPL
@@ -189,7 +187,7 @@ class DataPrivacyService {
     return completePayload;
   }
 
-  /// Ghi file xuất dữ liệu ra đĩa và kích hoạt chia sẻ / tải về
+  /// Ghi file xuất dữ liệu và kích hoạt chia sẻ / tải về (đa nền tảng Web/Mobile)
   Future<String> saveAndShareExportFile({
     required Map<String, dynamic> exportData,
     required String userName,
@@ -197,23 +195,23 @@ class DataPrivacyService {
     final prettyJson = await runInBackground(
       () => const JsonEncoder.withIndent('  ').convert(exportData),
     );
-    final directory = await getTemporaryDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final sanitizedName = userName.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
-    final filePath = '${directory.path}/vivona_pdpl_data_${sanitizedName}_$timestamp.json';
+    final sanitizedName = userName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9_-]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_');
+    final fileName = 'vivona_pdpl_data_${sanitizedName}_$timestamp.json';
+    final bytes = Uint8List.fromList(utf8.encode(prettyJson));
 
-    final file = File(filePath);
-    await file.writeAsString(prettyJson, flush: true);
-
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path, mimeType: 'application/json')],
-        subject: 'Sao kê dữ liệu cá nhân Vivona',
-        text: 'Bản sao kê dữ liệu cá nhân cư dân theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15.',
-      ),
+    final path = await saveAndShareBytes(
+      bytes: bytes,
+      fileName: fileName,
+      mimeType: 'application/json',
+      shareText:
+          'Bản sao kê dữ liệu cá nhân cư dân theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15.',
     );
 
-    return filePath;
+    return path ?? fileName;
   }
 
   /// Điều 16 & 17 Luật 91/2025/QH15: Quyền yêu cầu xóa / hạn chế xử lý dữ liệu (Right to be Forgotten)

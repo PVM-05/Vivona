@@ -51,11 +51,17 @@ class ApartmentSwitcherChip extends ConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Chọn căn hộ quản lý',
-                        style: context.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                      Expanded(
+                        child: Text(
+                          'Chọn căn hộ quản lý',
+                          overflow: TextOverflow.ellipsis,
+                          style: context.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
                       TextButton.icon(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         onPressed: () {
                           Navigator.pop(ctx);
                           context.push(AppRoutes.residentLinkRequest);
@@ -297,28 +303,47 @@ class ApartmentSwitcherChip extends ConsumerWidget {
           ),
         );
       },
-      loading: () => AppGlassCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        borderRadius: AppRadius.rFull,
-        opacity: 0.15,
-        blur: 8.0,
-        borderColor: Colors.white.withValues(alpha: 0.2),
-        child: Row(
+      loading: () {
+        final cs = Theme.of(context).colorScheme;
+        final loadingFg = onDarkBackground
+            ? Colors.white70
+            : cs.onPrimaryContainer.withValues(alpha: 0.7);
+        final loadingChild = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.apartment, color: Colors.white70, size: 16),
+            Icon(Icons.apartment, color: loadingFg, size: 16),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 'Đang tải...',
                 overflow: TextOverflow.ellipsis,
                 maxLines: 1,
-                style: context.labelMedium?.copyWith(color: Colors.white70),
+                style: context.labelMedium?.copyWith(color: loadingFg),
               ),
             ),
           ],
-        ),
-      ),
+        );
+        return onDarkBackground
+            ? AppGlassCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                borderRadius: AppRadius.rFull,
+                opacity: 0.15,
+                blur: 8.0,
+                borderColor: Colors.white.withValues(alpha: 0.2),
+                child: loadingChild,
+              )
+            : Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer.withValues(alpha: 0.6),
+                  borderRadius: AppRadius.rFull,
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.2)),
+                ),
+                child: loadingChild,
+              );
+      },
       error: (error, stack) => const SizedBox.shrink(),
     );
   }

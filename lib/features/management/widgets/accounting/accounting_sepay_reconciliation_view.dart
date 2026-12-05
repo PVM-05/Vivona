@@ -13,6 +13,7 @@ import '../../../../core/widgets/app_skeleton_shimmer.dart';
 import '../../../../core/widgets/app_table_pagination_bar.dart';
 import '../../../../data/models/payment_transaction_model.dart';
 import '../../../../data/providers/accounting_workstation_provider.dart';
+import '../../../../data/providers/building_provider.dart';
 import '../../../../data/providers/management_provider.dart';
 import '../../../../data/providers/payment_provider.dart';
 
@@ -315,6 +316,11 @@ class _AccountingSepayReconciliationViewState
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String>(activeBuildingIdProvider, (_, _) {
+      if (mounted && _currentPage != 0) {
+        setState(() => _currentPage = 0);
+      }
+    });
     final txsAsync = ref.watch(paymentTransactionsProvider);
     final currencyFormat = NumberFormat.currency(
       locale: 'vi_VN',

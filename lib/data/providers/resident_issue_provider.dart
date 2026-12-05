@@ -43,6 +43,7 @@ class ResidentIssuePaginatedNotifier extends StateNotifier<AsyncValue<PaginatedL
         limit: _pageSize,
         offset: 0,
       );
+      if (!mounted) return;
       final items = response.map((e) => IssueModel.fromJson(e)).toList();
       state = AsyncValue.data(
         PaginatedList<IssueModel>(
@@ -54,6 +55,7 @@ class ResidentIssuePaginatedNotifier extends StateNotifier<AsyncValue<PaginatedL
         ),
       );
     } catch (e, st) {
+      if (!mounted) return;
       state = AsyncValue.error(e, st);
     }
   }
@@ -69,6 +71,7 @@ class ResidentIssuePaginatedNotifier extends StateNotifier<AsyncValue<PaginatedL
         limit: _pageSize,
         offset: current.items.length,
       );
+      if (!mounted) return;
       final newItems = response.map((e) => IssueModel.fromJson(e)).toList();
       state = AsyncValue.data(
         current.copyWith(
@@ -79,6 +82,7 @@ class ResidentIssuePaginatedNotifier extends StateNotifier<AsyncValue<PaginatedL
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       state = AsyncValue.data(current.copyWith(isLoadingMore: false));
     }
   }
@@ -95,16 +99,19 @@ class ResidentIssuePaginatedNotifier extends StateNotifier<AsyncValue<PaginatedL
     try {
       final response = await _repo.fetchIssues(
         apartmentId: _apartmentId,
-        limit: fetchCount,
+        limit: fetchCount + 1,
         offset: 0,
       );
-      final items = response.map((e) => IssueModel.fromJson(e)).toList();
+      if (!mounted) return;
+      final rawItems = response.map((e) => IssueModel.fromJson(e)).toList();
+      final hasMore = rawItems.length > fetchCount;
+      final items = hasMore ? rawItems.take(fetchCount).toList() : rawItems;
       final effectivePage = (items.length / _pageSize).ceil();
       state = AsyncValue.data(
         current.copyWith(
           items: items,
           page: effectivePage < 1 ? 1 : effectivePage,
-          hasMore: items.length >= fetchCount,
+          hasMore: hasMore,
           isLoadingMore: false,
         ),
       );

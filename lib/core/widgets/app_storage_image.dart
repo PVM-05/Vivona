@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_skeleton_shimmer.dart';
 
@@ -60,9 +63,21 @@ class AppStorageImage extends StatefulWidget {
   static const int _maxCacheEntries = 200;
   static final Map<String, _CachedUrl> _cache = {};
 
-  /// Xóa toàn bộ bộ nhớ đệm Signed URL (bắt buộc gọi khi đăng xuất để tránh rò rỉ giữa các phiên).
-  static void clearCache() {
+  /// Xóa toàn bộ bộ nhớ đệm Signed URL, image RAM cache và disk cache (gọi khi đăng xuất).
+  static Future<void> clearCache() async {
     _cache.clear();
+    try {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    } catch (_) {}
+    await runZonedGuarded(
+      () async {
+        try {
+          await DefaultCacheManager().emptyCache();
+        } catch (_) {}
+      },
+      (_, _) {},
+    );
   }
 
   @visibleForTesting
@@ -183,7 +198,7 @@ class AppStorageImage extends StatefulWidget {
       );
       return signedUrl;
     } catch (_) {
-      return trimmed;
+      return '';
     }
   }
 
@@ -205,6 +220,7 @@ class _AppStorageImageState extends State<AppStorageImage> {
   String? _resolvedUrl;
   bool _isLoading = true;
   bool _hasError = false;
+  int _loadToken = 0;
 
   @override
   void initState() {
@@ -226,6 +242,7 @@ class _AppStorageImageState extends State<AppStorageImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.imageUrl != widget.imageUrl ||
         oldWidget.defaultBucket != widget.defaultBucket) {
+      _loadToken++;
       final cachedUrl = AppStorageImage.getCachedSignedUrl(
         widget.imageUrl,
         defaultBucket: widget.defaultBucket,
@@ -237,14 +254,23 @@ class _AppStorageImageState extends State<AppStorageImage> {
           _hasError = false;
         });
       } else {
+        setState(() {
+          _resolvedUrl = null;
+          _isLoading = true;
+          _hasError = false;
+        });
         _loadUrl();
       }
     }
   }
 
   Future<void> _loadUrl() async {
-    if (widget.imageUrl.trim().isEmpty) {
-      if (mounted) {
+    final token = ++_loadToken;
+    final requestedUrl = widget.imageUrl;
+    final requestedBucket = widget.defaultBucket;
+
+    if (requestedUrl.trim().isEmpty) {
+      if (mounted && token == _loadToken) {
         setState(() {
           _isLoading = false;
           _hasError = true;
@@ -255,10 +281,13 @@ class _AppStorageImageState extends State<AppStorageImage> {
 
     try {
       final url = await AppStorageImage.resolveSignedUrl(
-        widget.imageUrl,
-        defaultBucket: widget.defaultBucket,
+        requestedUrl,
+        defaultBucket: requestedBucket,
       );
-      if (mounted) {
+      if (mounted &&
+          token == _loadToken &&
+          widget.imageUrl == requestedUrl &&
+          widget.defaultBucket == requestedBucket) {
         setState(() {
           _resolvedUrl = url;
           _isLoading = false;
@@ -266,7 +295,7 @@ class _AppStorageImageState extends State<AppStorageImage> {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && token == _loadToken) {
         setState(() {
           _isLoading = false;
           _hasError = true;

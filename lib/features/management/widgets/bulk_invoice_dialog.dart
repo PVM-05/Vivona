@@ -310,6 +310,7 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
           onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
           child: const Text('Hủy'),
         ),
@@ -317,6 +318,7 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.primary,
             foregroundColor: Colors.white,
+            minimumSize: const Size(0, 48),
           ),
           icon: _isLoading
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -346,9 +348,11 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
           ),
         ],
       ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: SingleChildScrollView(
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -418,22 +422,25 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tổng tiền dự thu (${'các căn hợp lệ'}):',
-                          style: context.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Tổng tiền dự thu (${'các căn hợp lệ'}):',
+                            style: context.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _currencyFormat.format(result.totalEstimatedAmount),
-                          style: context.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: AppTheme.primary),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            _currencyFormat.format(result.totalEstimatedAmount),
+                            style: context.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: AppTheme.primary),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       '${result.validCount}/${result.totalScanned} căn',
                       style: context.titleSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -477,6 +484,7 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
               ),
             ],
           ),
+        ),
         ),
       ),
       actions: [
@@ -547,15 +555,24 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.apartment, size: 16, color: AppTheme.primary),
-                  const SizedBox(width: 6),
-                  Text('Căn ${item.apartmentCode}', style: context.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  const SizedBox(width: 6),
-                  Text('(${item.area} m²)', style: context.labelSmall?.copyWith(color: secondaryColor)),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(Icons.apartment, size: 16, color: AppTheme.primary),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Căn ${item.apartmentCode}',
+                        overflow: TextOverflow.ellipsis,
+                        style: context.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text('(${item.area} m²)', style: context.labelSmall?.copyWith(color: secondaryColor)),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Text(_currencyFormat.format(item.estimatedTotal), style: context.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
             ],
           ),
@@ -577,7 +594,7 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
         final issue = issues[index];
         Color color = AppTheme.warning;
         if (issue.isInvalidReading) color = AppTheme.error;
-        if (issue.isAlreadyInvoiced) color = Colors.blueGrey;
+        if (issue.isAlreadyInvoiced) color = Theme.of(context).colorScheme.onSurfaceVariant;
 
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

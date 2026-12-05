@@ -6,11 +6,11 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") || "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const OAUTH_CACHE_TTL_MS = 50 * 60 * 1000; // 50 phút (token Google sống 60 phút)
+const DEFAULT_OAUTH_CACHE_TTL_MS = 50 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;
 
 let cachedSupabase: SupabaseClient | null = null;
@@ -18,16 +18,41 @@ let cachedSupabaseKey = "";
 let cachedPrivateKeyPem = "";
 let cachedRsaKey: CryptoKey | null = null;
 let cachedAccessToken: string | null = null;
+let cachedTokenClientEmail = "";
 let cachedAccessTokenExpiresAt = 0;
 let inFlightTokenPromise: Promise<string> | null = null;
 
 function getServiceSupabaseClient(url: string, serviceKey: string): SupabaseClient {
   const cacheKey = `${url}:${serviceKey}`;
   if (!cachedSupabase || cachedSupabaseKey !== cacheKey) {
-    cachedSupabase = createClient(url, serviceKey);
+    cachedSupabase = createClient(url, serviceKey, {
+      global: {
+        fetch: (input, init) =>
+          fetch(input, {
+            ...init,
+            signal: init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          }),
+      },
+    });
     cachedSupabaseKey = cacheKey;
   }
   return cachedSupabase;
+}
+
+async function constantTimeDigestEqual(a: string, b: string): Promise<boolean> {
+  if (!a || !b) return false;
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const ba = new Uint8Array(da);
+  const bb = new Uint8Array(db);
+  let diff = 0;
+  for (let i = 0; i < ba.length; i++) {
+    diff |= ba[i] ^ bb[i];
+  }
+  return diff === 0;
 }
 
 async function getImportedRsaKey(privateKeyPem: string): Promise<CryptoKey> {
@@ -84,10 +109,23 @@ function pemToBinary(pem: string): Uint8Array {
 /**
  * Sinh hoặc tái sử dụng Google OAuth 2.0 Access Token (cache 50 phút + gộp request trùng)
  */
-async function getCachedGoogleAccessToken(clientEmail: string, privateKeyPem: string): Promise<string> {
+async function getCachedGoogleAccessToken(
+  clientEmail: string,
+  privateKeyPem: string,
+  forceRefresh = false
+): Promise<string> {
   const nowMs = Date.now();
-  if (cachedAccessToken && nowMs < cachedAccessTokenExpiresAt) {
+  if (
+    !forceRefresh &&
+    cachedAccessToken &&
+    cachedTokenClientEmail === clientEmail &&
+    nowMs < cachedAccessTokenExpiresAt
+  ) {
     return cachedAccessToken;
+  }
+  if (forceRefresh && cachedTokenClientEmail === clientEmail) {
+    cachedAccessToken = null;
+    cachedAccessTokenExpiresAt = 0;
   }
   if (inFlightTokenPromise) {
     return await inFlightTokenPromise;
@@ -135,9 +173,18 @@ async function getCachedGoogleAccessToken(clientEmail: string, privateKeyPem: st
     }
 
     const tokenJson = await tokenRes.json();
+    if (typeof tokenJson?.access_token !== "string" || tokenJson.access_token.length === 0) {
+      throw new Error("Google OAuth response missing access_token");
+    }
+    const expiresInSec = Number(tokenJson.expires_in);
+    const ttlMs = Number.isFinite(expiresInSec) && expiresInSec > 0
+      ? Math.max(60, expiresInSec - 300) * 1000
+      : DEFAULT_OAUTH_CACHE_TTL_MS;
+
     cachedAccessToken = tokenJson.access_token;
-    cachedAccessTokenExpiresAt = Date.now() + OAUTH_CACHE_TTL_MS;
-    return tokenJson.access_token as string;
+    cachedTokenClientEmail = clientEmail;
+    cachedAccessTokenExpiresAt = Date.now() + ttlMs;
+    return cachedAccessToken;
   })().finally(() => {
     inFlightTokenPromise = null;
   });
@@ -182,8 +229,15 @@ serve(async (req) => {
   }
 
   try {
+    if (req.method !== "POST") {
+      return new Response(JSON.stringify({ error: "Method not allowed" }), {
+        status: 405,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const payload = await req.json();
-    const notification = payload.record; // Dữ liệu bản ghi mới từ webhook bảng notifications
+    const notification = payload?.record; // Dữ liệu bản ghi mới từ webhook bảng notifications
 
     if (!notification || !notification.user_id) {
       return new Response(JSON.stringify({ message: "No recipient user_id found" }), {
@@ -194,61 +248,69 @@ serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!supabaseUrl || !supabaseServiceKey) {
+      console.error("[send-fcm-notification]: Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+      return new Response(JSON.stringify({ error: "Lỗi cấu hình máy chủ" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Bắt buộc xác thực từ DB Webhook / Backend (Service Role hoặc FCM_WEBHOOK_SECRET hằng thời gian)
+    const authHeader = req.headers.get("Authorization") || "";
+    const webhookSecret = req.headers.get("x-webhook-secret") || "";
+    const expectedSecret = Deno.env.get("FCM_WEBHOOK_SECRET") || "";
+    const [isServiceRole, isSecretMatch] = await Promise.all([
+      constantTimeDigestEqual(authHeader, `Bearer ${supabaseServiceKey}`),
+      expectedSecret
+        ? constantTimeDigestEqual(webhookSecret, expectedSecret)
+        : Promise.resolve(false),
+    ]);
+
+    if (!isServiceRole && !isSecretMatch) {
+      return new Response(JSON.stringify({ error: "Unauthorized: Invalid webhook credentials" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const supabase = getServiceSupabaseClient(supabaseUrl, supabaseServiceKey);
-
-    // Xác thực nguồn gọi an toàn: Service Role, Webhook Secret hoặc đọc bản ghi xác thực từ CSDL
-    const authHeader = req.headers.get("Authorization");
-    const webhookSecret = req.headers.get("x-webhook-secret");
-    const expectedSecret = Deno.env.get("FCM_WEBHOOK_SECRET");
-    const isServiceRole = Boolean(supabaseServiceKey && authHeader === `Bearer ${supabaseServiceKey}`);
-    const isSecretMatch = Boolean(expectedSecret && webhookSecret === expectedSecret);
-
-    // Luôn lấy nội dung thực tế từ CSDL (không bao giờ tin title/body từ request bên ngoài)
     let authoritativeNotif = notification;
-    let tokens: Array<{ token: string }> | null = null;
-    let tokenError: unknown = null;
 
-    const tokensQuery = supabase
+    // Nếu có notification.id, claim nguyên tử pushed_at IS NULL để chống phát lại thông báo trùng
+    if (notification.id) {
+      const { data: claimedNotif, error: claimErr } = await supabase
+        .from("notifications")
+        .update({ pushed_at: new Date().toISOString() })
+        .eq("id", notification.id)
+        .eq("user_id", notification.user_id)
+        .is("pushed_at", null)
+        .select("id, user_id, title, body, type, created_at")
+        .maybeSingle();
+
+      if (claimErr) {
+        console.error("[send-fcm-notification claim error]:", claimErr);
+        return new Response(JSON.stringify({ error: "Không thể xác minh thông báo" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!claimedNotif) {
+        return new Response(JSON.stringify({ success: true, message: "Notification already dispatched or not found", duplicate: true }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      authoritativeNotif = claimedNotif;
+    }
+
+    // Chỉ truy vấn FCM tokens sau khi đã xác thực & claim hợp lệ
+    const { data: tokens, error: tokenError } = await supabase
       .from("user_fcm_tokens")
       .select("token")
       .eq("user_id", notification.user_id)
+      .order("updated_at", { ascending: false })
       .limit(20);
-
-    if (!isServiceRole && !isSecretMatch) {
-      if (!notification.id) {
-        return new Response(JSON.stringify({ error: "Unauthorized: Missing notification verification" }), {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      // Chạy song song kiểm tra chéo thông báo & lấy danh sách FCM token của user
-      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-      const [verifyRes, tokenRes] = await Promise.all([
-        supabase
-          .from("notifications")
-          .select("id, user_id, title, body, type, created_at, is_read")
-          .eq("id", notification.id)
-          .eq("user_id", notification.user_id)
-          .eq("is_read", false)
-          .gte("created_at", fiveMinutesAgo)
-          .maybeSingle(),
-        tokensQuery,
-      ]);
-
-      if (verifyRes.error || !verifyRes.data) {
-        return new Response(JSON.stringify({ error: "Forbidden: Notification record invalid, expired, or recipient mismatch" }), {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      authoritativeNotif = verifyRes.data;
-      tokens = tokenRes.data;
-      tokenError = tokenRes.error;
-    } else {
-      const tokenRes = await tokensQuery;
-      tokens = tokenRes.data;
-      tokenError = tokenRes.error;
-    }
 
     if (tokenError || !tokens || tokens.length === 0) {
       return new Response(JSON.stringify({ message: "No FCM tokens registered for user" }), {
@@ -269,57 +331,95 @@ serve(async (req) => {
       });
     }
 
-    // 3. Lấy Google OAuth 2.0 Access Token (đã cache 50 phút)
-    const accessToken = await getCachedGoogleAccessToken(credentials.clientEmail, credentials.privateKey);
+    // 3. Lấy Google OAuth 2.0 Access Token (cache theo TTL Google & tự làm mới nếu gặp 401)
+    let accessToken = await getCachedGoogleAccessToken(credentials.clientEmail, credentials.privateKey);
 
     // 4. Gửi thông báo đến từng thiết bị qua Firebase Cloud Messaging HTTP v1 API
     const fcmEndpoint = `https://fcm.googleapis.com/v1/projects/${credentials.projectId}/messages:send`;
     const staleTokens: string[] = [];
-    
+
+    const sendToDevice = async (token: string, bearer: string): Promise<{ ok: boolean; status: number }> => {
+      const response = await fetch(fcmEndpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${bearer}`,
+        },
+        body: JSON.stringify({
+          message: {
+            token,
+            notification: {
+              title: authoritativeNotif.title || "Thông báo mới",
+              body: authoritativeNotif.body || authoritativeNotif.content || "",
+            },
+            data: {
+              notification_id: String(authoritativeNotif.id ?? ""),
+              type: String(authoritativeNotif.type ?? "general"),
+              created_at: String(authoritativeNotif.created_at ?? ""),
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+
+      if (!response.ok) {
+        const resText = await response.text();
+        let isUnregistered = false;
+        try {
+          const errJson = JSON.parse(resText);
+          const details = errJson?.error?.details;
+          if (Array.isArray(details)) {
+            isUnregistered = details.some((d: { errorCode?: string }) => d?.errorCode === "UNREGISTERED");
+          }
+        } catch (_) {
+          isUnregistered = false;
+        }
+        if (isUnregistered) {
+          staleTokens.push(token);
+        } else if (response.status !== 401) {
+          console.error(`[FCM delivery error] status=${response.status}`);
+        }
+        return { ok: false, status: response.status };
+      }
+
+      return { ok: true, status: response.status };
+    };
+
     const sendResults = await Promise.all(
       tokens.map(async ({ token }) => {
         try {
-          const response = await fetch(fcmEndpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({
-              message: {
-                token: token,
-                notification: {
-                  title: authoritativeNotif.title || "Thông báo mới",
-                  body: authoritativeNotif.body || authoritativeNotif.content || "",
-                },
-                data: {
-                  notification_id: String(authoritativeNotif.id ?? ""),
-                  type: String(authoritativeNotif.type ?? "general"),
-                  created_at: String(authoritativeNotif.created_at ?? ""),
-                },
-              },
-            }),
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-          });
-
-          if (!response.ok) {
-            const resText = await response.text();
-            if (response.status === 404 || resText.includes("UNREGISTERED") || resText.includes("NOT_FOUND")) {
-              staleTokens.push(token);
+          const usedToken = accessToken;
+          let result = await sendToDevice(token, usedToken);
+          if (!result.ok && result.status === 401) {
+            if (cachedAccessToken === usedToken) {
+              accessToken = await getCachedGoogleAccessToken(
+                credentials.clientEmail,
+                credentials.privateKey,
+                true
+              );
+            } else {
+              accessToken = await getCachedGoogleAccessToken(
+                credentials.clientEmail,
+                credentials.privateKey
+              );
             }
-            return false;
+            result = await sendToDevice(token, accessToken);
           }
-
-          return true;
-        } catch (_) {
+          return result.ok;
+        } catch (err) {
+          console.error("[FCM request failed]:", (err as Error).message);
           return false;
         }
       })
     );
 
-    // Dọn hàng loạt các FCM token hết hạn trong 1 câu truy vấn duy nhất
+    // Dọn chỉ các token thực sự UNREGISTERED thuộc đúng user_id
     if (staleTokens.length > 0) {
-      await supabase.from("user_fcm_tokens").delete().in("token", staleTokens);
+      await supabase
+        .from("user_fcm_tokens")
+        .delete()
+        .eq("user_id", notification.user_id)
+        .in("token", staleTokens);
     }
 
     const successCount = sendResults.filter(Boolean).length;
@@ -337,7 +437,8 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
-    return new Response(JSON.stringify({ error: (error as Error).message }), {
+    console.error("[send-fcm-notification exception]:", error);
+    return new Response(JSON.stringify({ error: "Lỗi máy chủ nội bộ khi gửi thông báo đẩy" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
