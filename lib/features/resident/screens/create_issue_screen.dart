@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +31,7 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
   final _descriptionFieldKey = GlobalKey();
   final _descriptionController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
-  final List<File> _imageFiles = [];
+  final List<({Uint8List bytes, String extension})> _imageFiles = [];
   bool _isLoading = false;
   String _selectedCategory = 'electrical';
   String _selectedPriority = 'low';
@@ -117,6 +117,12 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
     final remaining = 3 - _imageFiles.length;
     if (remaining <= 0) return;
 
+    Future<({Uint8List bytes, String extension})> loadXFile(XFile x) async {
+      final bytes = await x.readAsBytes();
+      final ext = x.name.contains('.') ? x.name.split('.').last : 'jpg';
+      return (bytes: bytes, extension: ext);
+    }
+
     if (source == ImageSource.camera) {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
@@ -125,9 +131,12 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
         maxHeight: 1600,
       );
       if (image != null) {
-        setState(() {
-          _imageFiles.add(File(image.path));
-        });
+        final loaded = await loadXFile(image);
+        if (mounted) {
+          setState(() {
+            _imageFiles.add(loaded);
+          });
+        }
       }
     } else {
       if (remaining == 1) {
@@ -138,9 +147,12 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
           maxHeight: 1600,
         );
         if (image != null) {
-          setState(() {
-            _imageFiles.add(File(image.path));
-          });
+          final loaded = await loadXFile(image);
+          if (mounted) {
+            setState(() {
+              _imageFiles.add(loaded);
+            });
+          }
         }
       } else {
         final List<XFile> images = await _picker.pickMultiImage(
@@ -150,11 +162,12 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
           maxHeight: 1600,
         );
         if (images.isNotEmpty) {
-          setState(() {
-            for (final img in images.take(remaining)) {
-              _imageFiles.add(File(img.path));
-            }
-          });
+          final loaded = await Future.wait(images.take(remaining).map(loadXFile));
+          if (mounted) {
+            setState(() {
+              _imageFiles.addAll(loaded);
+            });
+          }
         }
       }
     }
@@ -254,7 +267,7 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
         description: description,
         priority: _selectedPriority,
         category: _selectedCategory,
-        imageFiles: _imageFiles,
+        imageBytesList: _imageFiles,
         aiCategoryConfidence: _triageResult?.confidence,
         aiSuggestedCategory: _triageResult?.category,
         aiSuggestedPriority: _triageResult?.priority,
@@ -556,8 +569,8 @@ class _CreateIssueScreenState extends ConsumerState<CreateIssueScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.file(
-                            file,
+                          child: Image.memory(
+                            file.bytes,
                             width: 100,
                             height: 100,
                             fit: BoxFit.cover,

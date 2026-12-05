@@ -79,18 +79,33 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
           return PhotoViewGallery.builder(
             itemCount: resolvedUrls.length,
             builder: (context, index) {
+              final resolvedUrl = resolvedUrls[index];
+              if (resolvedUrl.isEmpty) {
+                return PhotoViewGalleryPageOptions.customChild(
+                  child: const Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      color: Colors.white54,
+                      size: 48,
+                    ),
+                  ),
+                  heroAttributes: PhotoViewHeroAttributes(
+                    tag: 'photo_error_$index',
+                  ),
+                );
+              }
               final raw = index < widget.imageUrls.length
                   ? widget.imageUrls[index]
-                  : resolvedUrls[index];
+                  : resolvedUrl;
               final target = AppStorageImage.parseStorageTarget(
                 raw,
                 defaultBucket: widget.defaultBucket,
               );
               final ImageProvider<Object> baseProvider = isWidgetTest
-                  ? NetworkImage(resolvedUrls[index])
+                  ? NetworkImage(resolvedUrl)
                   : CachedNetworkImageProvider(
-                      resolvedUrls[index],
-                      cacheKey: target?.cacheKey ?? resolvedUrls[index],
+                      resolvedUrl,
+                      cacheKey: target?.cacheKey ?? resolvedUrl,
                     );
 
               return PhotoViewGalleryPageOptions(
@@ -102,7 +117,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                 initialScale: PhotoViewComputedScale.contained,
                 minScale: PhotoViewComputedScale.contained * 0.8,
                 maxScale: PhotoViewComputedScale.covered * 3,
-                heroAttributes: PhotoViewHeroAttributes(tag: resolvedUrls[index]),
+                heroAttributes: PhotoViewHeroAttributes(tag: '$resolvedUrl#$index'),
               );
             },
             pageController: _pageController,

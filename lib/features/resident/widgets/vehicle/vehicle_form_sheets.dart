@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -97,7 +97,8 @@ Future<void> showAddVehicleSheet({
   final plateController = TextEditingController();
   final brandModelController = TextEditingController();
   String selectedType = currentMotorbikes >= 2 ? 'car' : 'motorbike';
-  File? selectedRegistrationImage;
+  Uint8List? selectedRegistrationBytes;
+  String selectedRegistrationExt = 'jpg';
   bool isSubmitting = false;
 
   try {
@@ -277,7 +278,7 @@ Future<void> showAddVehicleSheet({
                         ),
                       ),
                       AppSpacing.h8,
-                      if (selectedRegistrationImage != null)
+                      if (selectedRegistrationBytes != null)
                         Stack(
                           children: [
                             Container(
@@ -289,7 +290,7 @@ Future<void> showAddVehicleSheet({
                                   color: colorScheme.outlineVariant,
                                 ),
                                 image: DecorationImage(
-                                  image: FileImage(selectedRegistrationImage!),
+                                  image: MemoryImage(selectedRegistrationBytes!),
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -311,7 +312,7 @@ Future<void> showAddVehicleSheet({
                                 ),
                                 icon: const Icon(Icons.close, size: 18),
                                 onPressed: () => setModalState(
-                                  () => selectedRegistrationImage = null,
+                                  () => selectedRegistrationBytes = null,
                                 ),
                               ),
                             ),
@@ -331,8 +332,13 @@ Future<void> showAddVehicleSheet({
                                 maxHeight: 1600,
                               );
                               if (picked != null) {
+                                final bytes = await picked.readAsBytes();
+                                final ext = picked.name.contains('.')
+                                    ? picked.name.split('.').last
+                                    : 'jpg';
                                 setModalState(() {
-                                  selectedRegistrationImage = File(picked.path);
+                                  selectedRegistrationBytes = bytes;
+                                  selectedRegistrationExt = ext;
                                 });
                               }
                             });
@@ -406,13 +412,14 @@ Future<void> showAddVehicleSheet({
                                     }
 
                                     String? uploadedImageUrl;
-                                    if (selectedRegistrationImage != null) {
+                                    if (selectedRegistrationBytes != null) {
                                       uploadedImageUrl = await ref
                                           .read(vehicleRepositoryProvider)
-                                          .uploadRegistrationImage(
+                                          .uploadRegistrationBytes(
                                             apartmentId,
                                             user.id,
-                                            selectedRegistrationImage!,
+                                            selectedRegistrationBytes!,
+                                            fileExtension: selectedRegistrationExt,
                                           );
                                     }
 

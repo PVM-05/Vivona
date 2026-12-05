@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,7 +35,7 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
   final ImagePicker _picker = ImagePicker();
   late List<String> _existingImages;
   final List<String> _removedImageUrls = [];
-  final List<File> _newImageFiles = [];
+  final List<({Uint8List bytes, String extension})> _newImageFiles = [];
   bool _isLoading = false;
 
   @override
@@ -64,6 +64,12 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
     final remaining = 3 - _totalImageCount;
     if (remaining <= 0) return;
 
+    Future<({Uint8List bytes, String extension})> loadXFile(XFile x) async {
+      final bytes = await x.readAsBytes();
+      final ext = x.name.contains('.') ? x.name.split('.').last : 'jpg';
+      return (bytes: bytes, extension: ext);
+    }
+
     if (source == ImageSource.camera) {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
@@ -72,9 +78,12 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
         maxHeight: 1600,
       );
       if (image != null) {
-        setState(() {
-          _newImageFiles.add(File(image.path));
-        });
+        final loaded = await loadXFile(image);
+        if (mounted) {
+          setState(() {
+            _newImageFiles.add(loaded);
+          });
+        }
       }
     } else {
       if (remaining == 1) {
@@ -85,9 +94,12 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
           maxHeight: 1600,
         );
         if (image != null) {
-          setState(() {
-            _newImageFiles.add(File(image.path));
-          });
+          final loaded = await loadXFile(image);
+          if (mounted) {
+            setState(() {
+              _newImageFiles.add(loaded);
+            });
+          }
         }
       } else {
         final List<XFile> images = await _picker.pickMultiImage(
@@ -97,11 +109,12 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
           maxHeight: 1600,
         );
         if (images.isNotEmpty) {
-          setState(() {
-            for (final img in images.take(remaining)) {
-              _newImageFiles.add(File(img.path));
-            }
-          });
+          final loaded = await Future.wait(images.take(remaining).map(loadXFile));
+          if (mounted) {
+            setState(() {
+              _newImageFiles.addAll(loaded);
+            });
+          }
         }
       }
     }
@@ -223,7 +236,7 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
         removedImageUrls: _removedImageUrls.isNotEmpty
             ? _removedImageUrls
             : null,
-        newImageFiles: _newImageFiles.isNotEmpty ? _newImageFiles : null,
+        newImageBytesList: _newImageFiles.isNotEmpty ? _newImageFiles : null,
       );
 
       ref.invalidate(residentIssueProvider);
@@ -431,8 +444,8 @@ class _EditIssueScreenState extends ConsumerState<EditIssueScreen> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: Image.file(
-                              file,
+                            child: Image.memory(
+                              file.bytes,
                               width: 104,
                               height: 104,
                               fit: BoxFit.cover,

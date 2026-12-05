@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -43,7 +43,7 @@ class _SelectedMaterialEntry {
 }
 
 class _ResolveIssueMaterialsSheetState extends ConsumerState<ResolveIssueMaterialsSheet> {
-  final List<File> _proofFiles = [];
+  final List<({Uint8List bytes, String extension})> _proofImages = [];
   final List<_SelectedMaterialEntry> _selectedMaterials = [];
   final ImagePicker _picker = ImagePicker();
   final NumberFormat _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
@@ -60,12 +60,23 @@ class _ResolveIssueMaterialsSheetState extends ConsumerState<ResolveIssueMateria
         limit: 5,
       );
       if (picked.isNotEmpty) {
-        setState(() {
-          _proofFiles.addAll(picked.map((x) => File(x.path)));
-        });
+        final loaded = await Future.wait(
+          picked.map((x) async {
+            final bytes = await x.readAsBytes();
+            final ext = x.name.contains('.') ? x.name.split('.').last : 'jpg';
+            return (bytes: bytes, extension: ext);
+          }),
+        );
+        if (mounted) {
+          setState(() {
+            _proofImages.addAll(loaded);
+          });
+        }
       }
     } catch (e) {
-      setState(() => _errorMessage = formatErrorMessage(e));
+      if (mounted) {
+        setState(() => _errorMessage = formatErrorMessage(e));
+      }
     }
   }
 
@@ -223,11 +234,11 @@ class _ResolveIssueMaterialsSheetState extends ConsumerState<ResolveIssueMateria
       }
 
       // 2. Nghiệm thu sự cố có ảnh hoặc không ảnh
-      if (_proofFiles.isNotEmpty) {
+      if (_proofImages.isNotEmpty) {
         await ref.read(managementRepositoryProvider).resolveIssueWithProof(
           issueId: widget.issue.id,
           staffId: staffId,
-          proofFiles: _proofFiles,
+          proofBytes: _proofImages,
         );
       } else {
         await ref.read(managementRepositoryProvider).updateIssueStatus(
@@ -346,7 +357,7 @@ class _ResolveIssueMaterialsSheetState extends ConsumerState<ResolveIssueMateria
                 style: context.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              if (_proofFiles.isEmpty)
+              if (_proofImages.isEmpty)
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                   onPressed: _pickProofImages,
@@ -358,17 +369,17 @@ class _ResolveIssueMaterialsSheetState extends ConsumerState<ResolveIssueMateria
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    ..._proofFiles.map((f) => Stack(
+                    ..._proofImages.map((img) => Stack(
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: Image.file(f, width: 80, height: 80, fit: BoxFit.cover),
+                              child: Image.memory(img.bytes, width: 80, height: 80, fit: BoxFit.cover),
                             ),
                             Positioned(
                               top: 2,
                               right: 2,
                               child: InkWell(
-                                onTap: () => setState(() => _proofFiles.remove(f)),
+                                onTap: () => setState(() => _proofImages.remove(img)),
                                 child: Container(
                                   padding: const EdgeInsets.all(2),
                                   decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),

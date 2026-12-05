@@ -174,6 +174,9 @@ class _AccountingWebWorkstationScreenState
           _drawerInvoiceId = null;
         });
       }
+      ref.read(accountingWorkstationFilterProvider.notifier).update(
+            (s) => s.copyWith(clearPeriod: true),
+          );
       ref.read(selectedInvoiceIdsProvider.notifier).clear();
     });
 
@@ -200,6 +203,7 @@ class _AccountingWebWorkstationScreenState
     return RoleGuard(
       permission: AppPermissions.accountingWorkstation,
       child: Focus(
+        autofocus: true,
         onKeyEvent: (node, event) {
           if (event is! KeyDownEvent) return KeyEventResult.ignored;
           final key = event.logicalKey;
@@ -596,9 +600,11 @@ class _AccountingWebWorkstationScreenState
             },
           );
 
+          final safePeriod = periods.contains(filter.period) ? filter.period : null;
           final periodDropdown = DropdownButtonFormField<String?>(
+            key: ValueKey('period_${periods.join('_')}_$safePeriod'),
             isExpanded: true,
-            initialValue: filter.period,
+            initialValue: safePeriod,
             decoration: InputDecoration(
               labelText: 'Kỳ thu',
               contentPadding: const EdgeInsets.symmetric(
@@ -956,7 +962,11 @@ class _AccountingWebWorkstationScreenState
                           InkWell(
                             onTap: () {
                               setState(() => _drawerInvoiceId = row.id);
-                              _scaffoldKey.currentState?.openEndDrawer();
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) {
+                                  _scaffoldKey.currentState?.openEndDrawer();
+                                }
+                              });
                             },
                             borderRadius: AppRadius.r6,
                             child: Padding(

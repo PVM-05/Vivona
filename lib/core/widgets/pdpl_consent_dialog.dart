@@ -169,18 +169,31 @@ class _PdplConsentDialogState extends State<PdplConsentDialog> {
   Future<void> _handleDecline() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
+    bool signedOut = false;
     try {
       if (widget.onDecline != null) {
         await widget.onDecline!();
+        signedOut = true;
       } else if (SupabaseConfig.isReady) {
-        try {
-          await Supabase.instance.client.auth.signOut();
-        } catch (_) {}
+        await Supabase.instance.client.auth.signOut();
+        signedOut = true;
+      } else {
+        signedOut = true;
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể đăng xuất lúc này. Vui lòng thử lại.'),
+          ),
+        );
       }
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
-        Navigator.of(context).pop(false);
+        if (signedOut) {
+          Navigator.of(context).pop(false);
+        }
       }
     }
   }

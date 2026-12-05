@@ -23,7 +23,7 @@ Toàn bộ tài liệu dự án được quy hoạch tinh gọn theo 7 nhóm chu
 | 12 | **Tích hợp Thanh toán SePay** | [SEPAY_INTEGRATION_GUIDE.md](./SEPAY_INTEGRATION_GUIDE.md) | Hướng dẫn kết nối VietQR động Napas 247 & Webhook gạch nợ tự động 24/7 qua SePay. |
 | 13 | **Sổ tay Triển khai (Playbook)** | [DEPLOYMENT_PLAYBOOK.md](./DEPLOYMENT_PLAYBOOK.md) | Quy trình đóng gói, cấu hình biến môi trường (`--dart-define`) và triển khai đa nền tảng. |
 | 14 | **Runbook Migration Production** | [MIGRATION_DEPLOYMENT_RUNBOOK.md](./MIGRATION_DEPLOYMENT_RUNBOOK.md) | Quy trình chuẩn đẩy 55 SQL Migrations & 4 Edge Functions lên Supabase Production (`vpgimjyyechhuofjghsb`). |
-| 15 | **Kiểm thử & Đảm bảo Chất lượng** | [TESTING_AND_QA.md](./TESTING_AND_QA.md) | Chiến lược TDD, `1,358+` automated test cases (Unit, Widget, Integration, Security RLS) và CI Quality Gate. |
+| 15 | **Kiểm thử & Đảm bảo Chất lượng** | [TESTING_AND_QA.md](./TESTING_AND_QA.md) | Chiến lược TDD, `1,370+` automated test cases (Unit, Widget, Integration, Security RLS) và CI Quality Gate. |
 | 16 | **Masterplan Thiết kế UI/UX** | [plans/2026-11-21-mobbin-redesign-masterplan.md](./plans/2026-11-21-mobbin-redesign-masterplan.md) | Kiến trúc hệ thống giao diện 65/65 màn hình chuẩn SaaS 2026 (Zero Hardcoded Colors/FontSizes, Dark Mode, WCAG AA). |
 | 17 | **Pháp lý & Bảo vệ Dữ liệu (PDPL)** | [PRIVACY_POLICY.md](./PRIVACY_POLICY.md) / [TERMS_OF_SERVICE.md](./TERMS_OF_SERVICE.md) | Chính sách bảo vệ dữ liệu cá nhân theo Luật 91/2025/QH15 & Nghị định 356/2025/NĐ-CP và Điều khoản sử dụng. |
 

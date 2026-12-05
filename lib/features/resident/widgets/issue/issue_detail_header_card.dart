@@ -184,7 +184,7 @@ class IssueDetailHeaderCard extends StatelessWidget {
             children: [
               _InfoChip(
                 icon: Icons.apartment_outlined,
-                text: 'Căn hộ ${issue.apartment?.code ?? 'N/A'}',
+                text: 'Căn hộ ${issue.apartment?.code ?? 'Chưa có'}',
               ),
               _InfoChip(
                 icon: Icons.calendar_today_outlined,

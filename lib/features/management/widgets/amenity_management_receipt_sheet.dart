@@ -102,7 +102,7 @@ void showAmenityManagementReceiptSheet({
                   _buildReceiptRow(
                     ctx,
                     label: 'Căn hộ',
-                    value: booking.apartmentCode ?? 'N/A',
+                    value: booking.apartmentCode ?? 'Chưa có',
                   ),
                   const Divider(height: 16),
                   _buildReceiptRow(

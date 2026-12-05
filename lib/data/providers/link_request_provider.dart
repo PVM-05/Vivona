@@ -165,6 +165,7 @@ class ResidentLinkNotifier extends StateNotifier<ResidentLinkStatus> {
           .eq('user_id', uid)
           .limit(1)
           .maybeSingle();
+      if (!mounted) return;
 
       if (res != null) {
         state = ResidentLinkStatus(status: LinkStatus.linked);
@@ -180,6 +181,7 @@ class ResidentLinkNotifier extends StateNotifier<ResidentLinkStatus> {
           .eq('status', 'pending')
           .limit(1)
           .maybeSingle();
+      if (!mounted) return;
 
       if (pendingReq != null) {
         final aptCode = (pendingReq['apartments'] as Map?)?['code'] as String?;
@@ -199,6 +201,7 @@ class ResidentLinkNotifier extends StateNotifier<ResidentLinkStatus> {
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
+      if (!mounted) return;
 
       if (req != null) {
         if (req['status'] == 'rejected') {
@@ -213,7 +216,9 @@ class ResidentLinkNotifier extends StateNotifier<ResidentLinkStatus> {
       state = ResidentLinkStatus(status: LinkStatus.none);
     } catch (e, st) {
       AppLogger.e('Error in checkStatus: $e', e, st);
-      state = ResidentLinkStatus(status: LinkStatus.none);
+      if (mounted) {
+        state = ResidentLinkStatus(status: LinkStatus.none);
+      }
     }
   }
 
@@ -224,8 +229,8 @@ class ResidentLinkNotifier extends StateNotifier<ResidentLinkStatus> {
     }
 
     try {
-      state = ResidentLinkStatus(status: LinkStatus.loading);
       String? targetId = reqId ?? state.requestId;
+      state = ResidentLinkStatus(status: LinkStatus.loading);
       if (targetId == null) {
         final pending = await _supabase
             .from('apartment_link_requests')
@@ -234,13 +239,14 @@ class ResidentLinkNotifier extends StateNotifier<ResidentLinkStatus> {
             .eq('status', 'pending')
             .limit(1)
             .maybeSingle();
+        if (!mounted) return;
         if (pending != null) {
           targetId = pending['id'] as String?;
         }
       }
 
       if (targetId == null) {
-        state = ResidentLinkStatus(status: LinkStatus.none);
+        if (mounted) state = ResidentLinkStatus(status: LinkStatus.none);
         return;
       }
 

@@ -99,36 +99,22 @@ class DataPrivacyService {
   Future<Map<String, dynamic>> exportUserData({
     required UserModel user,
   }) async {
-    // 1-3. Truy vấn song song Căn hộ, Phương tiện, Phản ánh với fallback an toàn từng nhánh
+    // 1-3. Truy vấn song song Căn hộ, Phương tiện, Phản ánh (fail-closed nếu lỗi truy vấn)
     final baseResults = await Future.wait([
-      _source.fetchApartments(user.id).catchError((Object e) {
-        debugPrint('Export apartments fallback: $e');
-        return <Map<String, dynamic>>[];
-      }),
-      _source.fetchVehicles(user.id).catchError((Object e) {
-        debugPrint('Export vehicles fallback: $e');
-        return <Map<String, dynamic>>[];
-      }),
-      _source.fetchIssues(user.id).catchError((Object e) {
-        debugPrint('Export issues fallback: $e');
-        return <Map<String, dynamic>>[];
-      }),
+      _source.fetchApartments(user.id),
+      _source.fetchVehicles(user.id),
+      _source.fetchIssues(user.id),
     ]);
     final apartments = baseResults[0];
     final vehicles = baseResults[1];
     final issues = baseResults[2];
 
     // 4. Hóa đơn
-    List<Map<String, dynamic>> invoices = [];
-    try {
-      final aptIds = apartments
-          .map((a) => (a['apartments'] as Map<String, dynamic>?)?['id'])
-          .whereType<String>()
-          .toList();
-      invoices = await _source.fetchInvoices(aptIds);
-    } catch (e) {
-      debugPrint('Export invoices fallback: $e');
-    }
+    final aptIds = apartments
+        .map((a) => (a['apartments'] as Map<String, dynamic>?)?['id'])
+        .whereType<String>()
+        .toList();
+    final invoices = await _source.fetchInvoices(aptIds);
 
     // 5. Đóng gói payload xuất dữ liệu cá nhân theo quy chuẩn PDPL
     final rawPayload = {

@@ -52,6 +52,15 @@ class AccountingExportService {
         case 'pending_confirmation':
           statusText = 'Chờ BQL xác nhận';
           break;
+        case 'under_review':
+          statusText = 'Đang xem xét';
+          break;
+        case 'overdue':
+          statusText = 'Quá hạn';
+          break;
+        case 'cancelled':
+          statusText = 'Đã hủy';
+          break;
         case 'unpaid':
         default:
           statusText = 'Chưa thanh toán';

@@ -153,14 +153,14 @@ class _ApartmentCardWithCoResidents extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Căn hộ ${apartment?['code'] ?? 'N/A'}',
+                      'Căn hộ ${apartment?['code'] ?? 'Chưa có'}',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Diện tích: ${apartment?['area'] ?? 'N/A'} m²',
+                      'Diện tích: ${apartment?['area'] ?? 'Chưa có'} m²',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontFeatures: const [FontFeature.tabularFigures()],

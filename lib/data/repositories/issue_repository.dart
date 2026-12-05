@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase_config.dart';
@@ -32,6 +33,7 @@ class IssueRepository {
     String category = 'other',
     File? imageFile,
     List<File>? imageFiles,
+    List<({Uint8List bytes, String extension})>? imageBytesList,
     double? aiCategoryConfidence,
     String? aiSuggestedCategory,
     String? aiSuggestedPriority,
@@ -71,24 +73,33 @@ class IssueRepository {
     final issueId = issueData['id'] as String;
 
     // 3. Upload images if provided (bọc try-catch để cách ly lỗi upload ảnh)
-    final filesToUpload = <File>[];
-    if (imageFiles != null && imageFiles.isNotEmpty) {
-      filesToUpload.addAll(imageFiles);
-    } else if (imageFile != null) {
-      filesToUpload.add(imageFile);
-    }
+    final uploadEntries = <({Future<Uint8List> Function() readBytes, String ext})>[
+      if (imageBytesList != null && imageBytesList.isNotEmpty)
+        ...imageBytesList.map((b) => (readBytes: () async => b.bytes, ext: b.extension))
+      else if (imageFiles != null && imageFiles.isNotEmpty)
+        ...imageFiles.map((f) => (
+              readBytes: () => f.readAsBytes(),
+              ext: f.path.contains('.') ? f.path.split('.').last : 'jpg',
+            ))
+      else if (imageFile != null)
+        (
+          readBytes: () => imageFile.readAsBytes(),
+          ext: imageFile.path.contains('.') ? imageFile.path.split('.').last : 'jpg',
+        ),
+    ];
 
     bool imageUploadFailed = false;
-    if (filesToUpload.isNotEmpty) {
+    if (uploadEntries.isNotEmpty) {
       final uploadResults = await Future.wait(
-        List.generate(filesToUpload.length, (i) async {
+        List.generate(uploadEntries.length, (i) async {
           try {
-            final file = filesToUpload[i];
-            final fileExt = file.path.split('.').last;
+            final entry = uploadEntries[i];
+            final fileExt = entry.ext.isEmpty ? 'jpg' : entry.ext;
             final fileName =
                 '$reporterId/$issueId/${DateTime.now().millisecondsSinceEpoch}_$i.$fileExt';
+            final bytes = await entry.readBytes();
 
-            await _client.storage.from('issue-images').upload(fileName, file);
+            await _client.storage.from('issue-images').uploadBinary(fileName, bytes);
 
             // Lưu trực tiếp object path (fileName) vào cơ sở dữ liệu để bảo mật cho bucket private
             await _client.from('issue_images').insert({
@@ -204,6 +215,7 @@ class IssueRepository {
     required String description,
     List<String>? removedImageUrls,
     List<File>? newImageFiles,
+    List<({Uint8List bytes, String extension})>? newImageBytesList,
   }) async {
     // 1. Cập nhật mô tả (DB Trigger tự động phân loại lại priority)
     await _client.from('issue_reports').update({
@@ -232,16 +244,27 @@ class IssueRepository {
     }
 
     // 3. Tải lên các ảnh mới nếu có (song song kèm rollback Storage nếu lỗi DB)
-    if (newImageFiles != null && newImageFiles.isNotEmpty) {
+    final newEntries = <({Future<Uint8List> Function() readBytes, String ext})>[
+      if (newImageBytesList != null && newImageBytesList.isNotEmpty)
+        ...newImageBytesList.map((b) => (readBytes: () async => b.bytes, ext: b.extension))
+      else if (newImageFiles != null && newImageFiles.isNotEmpty)
+        ...newImageFiles.map((f) => (
+              readBytes: () => f.readAsBytes(),
+              ext: f.path.contains('.') ? f.path.split('.').last : 'jpg',
+            )),
+    ];
+
+    if (newEntries.isNotEmpty) {
       final uploadedPaths = <String>[];
       try {
         final paths = await Future.wait(
-          List.generate(newImageFiles.length, (i) async {
-            final file = newImageFiles[i];
-            final fileExt = file.path.split('.').last;
+          List.generate(newEntries.length, (i) async {
+            final entry = newEntries[i];
+            final fileExt = entry.ext.isEmpty ? 'jpg' : entry.ext;
             final fileName =
                 '$reporterId/$issueId/${DateTime.now().millisecondsSinceEpoch}_new_$i.$fileExt';
-            await _client.storage.from('issue-images').upload(fileName, file);
+            final bytes = await entry.readBytes();
+            await _client.storage.from('issue-images').uploadBinary(fileName, bytes);
             uploadedPaths.add(fileName);
             return fileName;
           }),

@@ -331,12 +331,15 @@ class _ResidentHomeScreenState extends ConsumerState<ResidentHomeScreen> {
         final s = asyncState.valueOrNull;
         return s != null && (!s.isOnline || s.pendingCount > 0 || s.isSyncing);
       }),
-    );
+    ) || (() {
+      final s = ref.watch(currentSyncStateProvider);
+      return !s.isOnline || s.pendingCount > 0 || s.isSyncing;
+    })();
     final hasTopBanner = hasEmergencyBanner || hasSyncBanner;
 
     return Column(
       children: [
-        const StickyEmergencyBar(),
+        StickyEmergencyBar(topSafeArea: !hasSyncBanner),
         Expanded(
           child: RefreshIndicator(
             color: AppTheme.primary,

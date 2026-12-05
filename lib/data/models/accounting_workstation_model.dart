@@ -213,13 +213,25 @@ class AccountingWorkstationSummary {
       );
     }
 
-    final totalCount = rows.length;
+    final activeRows = rows.where((r) => r.status != 'cancelled').toList();
+    if (activeRows.isEmpty) {
+      return const AccountingWorkstationSummary(
+        totalInvoices: 0,
+        totalAmount: 0,
+        paidAmount: 0,
+        unpaidAmount: 0,
+        overdueAmount: 0,
+        collectionRate: 0.0,
+      );
+    }
+
+    final totalCount = activeRows.length;
     double total = 0;
     double paid = 0;
     double unpaid = 0;
     double overdue = 0;
 
-    for (final row in rows) {
+    for (final row in activeRows) {
       total += row.totalAmount;
       if (row.status == 'paid') {
         paid += row.totalAmount;

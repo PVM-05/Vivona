@@ -887,7 +887,7 @@ class _ParkingManagementScreenState
                 selected: filter.zone == 'B1',
                 onSelected: (val) {
                   ref.read(parkingFilterProvider.notifier).state = filter
-                      .copyWith(zone: val ? 'B1' : null);
+                      .copyWith(zone: val ? 'B1' : null, clearZone: !val);
                 },
               ),
               AppSpacing.w6,
@@ -896,7 +896,7 @@ class _ParkingManagementScreenState
                 selected: filter.zone == 'B2',
                 onSelected: (val) {
                   ref.read(parkingFilterProvider.notifier).state = filter
-                      .copyWith(zone: val ? 'B2' : null);
+                      .copyWith(zone: val ? 'B2' : null, clearZone: !val);
                 },
               ),
               AppSpacing.w6,
@@ -905,7 +905,7 @@ class _ParkingManagementScreenState
                 selected: filter.type == 'car',
                 onSelected: (val) {
                   ref.read(parkingFilterProvider.notifier).state = filter
-                      .copyWith(type: val ? 'car' : null);
+                      .copyWith(type: val ? 'car' : null, clearType: !val);
                 },
               ),
               AppSpacing.w6,
@@ -914,7 +914,7 @@ class _ParkingManagementScreenState
                 selected: filter.type == 'motorcycle',
                 onSelected: (val) {
                   ref.read(parkingFilterProvider.notifier).state = filter
-                      .copyWith(type: val ? 'motorcycle' : null);
+                      .copyWith(type: val ? 'motorcycle' : null, clearType: !val);
                 },
               ),
             ],

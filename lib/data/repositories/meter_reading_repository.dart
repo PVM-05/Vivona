@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase_config.dart';
 import '../models/meter_reading_submission_model.dart';
@@ -48,6 +49,7 @@ class MeterReadingRepository {
     String imagePath, {
     required String apartmentId,
     required String meterType,
+    Uint8List? imageBytes,
   }) async {
     // Nếu là đường dẫn mạng HTTP/HTTPS sẵn thì trả về luôn
     if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
@@ -58,21 +60,23 @@ class MeterReadingRepository {
     final validExt = (ext == 'png' || ext == 'webp' || ext == 'jpeg') ? ext : 'jpg';
     final fileName = '$apartmentId/${meterType}_${DateTime.now().millisecondsSinceEpoch}.$validExt';
 
-    try {
+    final Uint8List bytes;
+    if (imageBytes != null) {
+      bytes = imageBytes;
+    } else {
       final file = File(imagePath);
-      if (await file.exists()) {
-        await _client.storage.from('meter-readings').upload(
-          fileName,
-          file,
-          fileOptions: FileOptions(contentType: 'image/$validExt', upsert: true),
-        );
-        return _client.storage.from('meter-readings').getPublicUrl(fileName);
+      if (!await file.exists()) {
+        throw Exception('Không tìm thấy tệp ảnh chỉ số đồng hồ để tải lên.');
       }
-    } catch (_) {
-      // Fallback khi Storage chưa sẵn sàng hoặc môi trường cục bộ: trả về URL storage chuẩn từ client cấu hình
+      bytes = await file.readAsBytes();
     }
 
-    return _client.storage.from('meter-readings').getPublicUrl(fileName);
+    await _client.storage.from('meter-readings').uploadBinary(
+      fileName,
+      bytes,
+      fileOptions: FileOptions(contentType: 'image/$validExt', upsert: true),
+    );
+    return fileName;
   }
 
   /// Cư dân gửi khai báo chỉ số điện nước mới (kèm độ tin cậy OCR và cảnh báo bất thường)

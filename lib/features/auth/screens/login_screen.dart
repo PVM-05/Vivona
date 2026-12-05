@@ -92,7 +92,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref.read(authProvider.notifier).login(resolvedEmail, password);
       rateLimiter.resetLoginAttempts(resolvedEmail);
     } catch (e) {
-      rateLimiter.recordLoginFailure(resolvedEmail);
       if (mounted) {
         setState(() {
           _errorMessage = formatErrorMessage(

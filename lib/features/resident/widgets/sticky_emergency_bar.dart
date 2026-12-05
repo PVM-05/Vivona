@@ -11,7 +11,12 @@ import '../../../data/providers/announcement_provider.dart';
 
 /// Widget banner nổi bật hiển thị các thông báo khẩn cấp hoặc bảo trì đang diễn ra
 class StickyEmergencyBar extends ConsumerWidget {
-  const StickyEmergencyBar({super.key});
+  final bool topSafeArea;
+
+  const StickyEmergencyBar({
+    super.key,
+    this.topSafeArea = true,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,10 +48,8 @@ class StickyEmergencyBar extends ConsumerWidget {
       timeText = ' (${DateFormat('HH:mm').format(topEmergency.eventStartAt!)} - ${DateFormat('HH:mm dd/MM').format(topEmergency.eventEndAt!)})';
     }
 
-    return SafeArea(
-      bottom: false,
-      child: AppGlassCard(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    final card = AppGlassCard(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       borderRadius: AppRadius.rMd,
       borderColor: borderColor,
@@ -138,8 +141,10 @@ class StickyEmergencyBar extends ConsumerWidget {
           ),
         ],
       ),
-      ),
     );
+
+    if (!topSafeArea) return card;
+    return SafeArea(bottom: false, child: card);
   }
 }
 

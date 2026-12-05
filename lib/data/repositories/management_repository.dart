@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -534,17 +535,29 @@ class ManagementRepository {
   Future<void> resolveIssueWithProof({
     required String issueId,
     required String staffId,
-    required List<File> proofFiles,
+    List<File> proofFiles = const [],
+    List<({Uint8List bytes, String extension})>? proofBytes,
   }) async {
-    if (proofFiles.isNotEmpty) {
+    final items = <({Future<Uint8List> Function() readBytes, String ext})>[
+      if (proofBytes != null && proofBytes.isNotEmpty)
+        ...proofBytes.map((b) => (readBytes: () async => b.bytes, ext: b.extension))
+      else
+        ...proofFiles.map((f) => (
+              readBytes: () => f.readAsBytes(),
+              ext: f.path.contains('.') ? f.path.split('.').last : 'jpg',
+            )),
+    ];
+
+    if (items.isNotEmpty) {
       final uploadedPaths = <String>[];
       try {
-        final uploadFutures = List.generate(proofFiles.length, (i) async {
-          final file = proofFiles[i];
-          final fileExt = file.path.split('.').last;
+        final uploadFutures = List.generate(items.length, (i) async {
+          final item = items[i];
+          final fileExt = item.ext.isEmpty ? 'jpg' : item.ext;
           final fileName =
               '$staffId/$issueId/proof_${DateTime.now().millisecondsSinceEpoch}_$i.$fileExt';
-          await _client.storage.from('issue-images').upload(fileName, file);
+          final bytes = await item.readBytes();
+          await _client.storage.from('issue-images').uploadBinary(fileName, bytes);
           uploadedPaths.add(fileName);
           return fileName;
         });
@@ -686,6 +699,7 @@ class ManagementRepository {
           '*, delegator:delegator_id(full_name), delegate:delegate_id(full_name)',
         )
         .eq('delegate_id', currentUserId)
+        .eq('is_revoked', false)
         .lte('starts_at', nowIso)
         .gte('ends_at', nowIso);
 

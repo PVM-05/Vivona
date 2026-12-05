@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,6 +104,15 @@ class MockVehicleRepository implements VehicleRepository {
   }) async {
     throw UnimplementedError();
   }
+
+  @override
+  Future<String> uploadRegistrationBytes(
+    String apartmentId,
+    String userId,
+    Uint8List bytes, {
+    String fileExtension = 'jpg',
+  }) async =>
+      '';
 
   @override
   Future<String> uploadRegistrationImage(String apartmentId, String userId, File imageFile) async => '';

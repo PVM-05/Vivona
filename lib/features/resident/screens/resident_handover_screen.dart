@@ -37,8 +37,21 @@ class ResidentHandoverScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final effectiveResidentId =
-        residentId ?? ref.watch(authProvider).value?.id ?? 'res-01';
+    final effectiveResidentId = residentId ?? ref.watch(authProvider).value?.id;
+    if (effectiveResidentId == null || effectiveResidentId.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Biên bản bàn giao căn hộ'),
+          elevation: 0.5,
+        ),
+        body: const AppEmptyState(
+          icon: Icons.assignment_outlined,
+          title: 'Vui lòng đăng nhập',
+          description: 'Đăng nhập tài khoản cư dân để xem biên bản bàn giao căn hộ.',
+        ),
+      );
+    }
+
     final handoversAsync = ref.watch(
       residentHandoversProvider(effectiveResidentId),
     );

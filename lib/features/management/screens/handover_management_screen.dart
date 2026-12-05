@@ -533,14 +533,18 @@ class _HandoverManagementScreenState
                   tooltip: 'Xuất biên bản PDF',
                   onPressed: () async {
                     try {
+                      final detailed = await ref
+                          .read(handoverRepositoryProvider)
+                          .fetchHandoverDetail(item.id);
+                      final fullHandover = detailed ?? item;
                       final pdfBytes =
                           await HandoverPdfBuilder.buildHandoverReportPdf(
-                            handover: item,
-                            items: item.items,
+                            handover: fullHandover,
+                            items: fullHandover.items,
                           );
                       await Printing.layoutPdf(
                         onLayout: (_) async => pdfBytes,
-                        name: 'Bien_ban_ban_giao_${item.reportCode}.pdf',
+                        name: 'Bien_ban_ban_giao_${fullHandover.reportCode}.pdf',
                       );
                     } catch (e) {
                       if (mounted) {

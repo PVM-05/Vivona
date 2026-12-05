@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase_config.dart';
 import '../../core/utils/app_logger.dart';
@@ -11,12 +12,30 @@ class VehicleRepository {
   VehicleRepository([SupabaseClient? client, this._defaultBuildingId])
       : _client = client ?? SupabaseConfig.client;
 
+  /// Tải ảnh Giấy đăng ký xe (Cà vẹt) lên Supabase Storage bucket vehicle-docs (tương thích Web & Mobile)
+  Future<String> uploadRegistrationBytes(
+    String apartmentId,
+    String userId,
+    Uint8List bytes, {
+    String fileExtension = 'jpg',
+  }) async {
+    final safeExt = fileExtension.trim().isEmpty ? 'jpg' : fileExtension.trim();
+    final fileName =
+        '$apartmentId/${userId}_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    await _client.storage.from('vehicle-docs').uploadBinary(fileName, bytes);
+    return fileName;
+  }
+
   /// Tải ảnh Giấy đăng ký xe (Cà vẹt) lên Supabase Storage bucket vehicle-docs
   Future<String> uploadRegistrationImage(String apartmentId, String userId, File imageFile) async {
-    final fileExt = imageFile.path.split('.').last;
-    final fileName = '$apartmentId/${userId}_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
-    await _client.storage.from('vehicle-docs').upload(fileName, imageFile);
-    return fileName;
+    final fileExt = imageFile.path.contains('.') ? imageFile.path.split('.').last : 'jpg';
+    final bytes = await imageFile.readAsBytes();
+    return uploadRegistrationBytes(
+      apartmentId,
+      userId,
+      bytes,
+      fileExtension: fileExt,
+    );
   }
 
   /// Tạo Signed URL bảo mật có thời hạn cho ảnh Giấy đăng ký xe trong bucket private `vehicle-docs`

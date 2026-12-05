@@ -82,7 +82,7 @@ class ApartmentSwitcherChip extends ConsumerWidget {
                       final aptData = apartments[index];
                       final apt = aptData['apartments'] as Map<String, dynamic>?;
                       final aptId = aptData['apartment_id'] as String? ?? apt?['id'] as String? ?? '';
-                      final code = apt?['code'] as String? ?? 'N/A';
+                      final code = apt?['code'] as String? ?? 'Chưa có';
                       final area = apt?['area'];
                       final role = aptData['relation_role'] == 'owner' ? 'Chủ hộ' : 'Người thuê';
                       final isSelected = (aptId == currentSelectedId) ||

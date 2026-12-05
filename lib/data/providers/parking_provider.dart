@@ -27,11 +27,14 @@ class ParkingFilter {
     String? type,
     String? status,
     String? searchQuery,
+    bool clearZone = false,
+    bool clearType = false,
+    bool clearStatus = false,
   }) {
     return ParkingFilter(
-      zone: zone ?? this.zone,
-      type: type ?? this.type,
-      status: status ?? this.status,
+      zone: clearZone ? null : (zone ?? this.zone),
+      type: clearType ? null : (type ?? this.type),
+      status: clearStatus ? null : (status ?? this.status),
       searchQuery: searchQuery ?? this.searchQuery,
     );
   }

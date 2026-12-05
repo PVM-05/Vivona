@@ -63,6 +63,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   final AuthRepository _repository;
   final Ref? _ref;
   bool _isManualLogout = false;
+  int _fetchGeneration = 0;
   StreamSubscription? _authSubscription;
 
   AuthNotifier(this._repository, [this._ref]) : super(const AsyncValue.loading()) {
@@ -86,8 +87,10 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
         _ref?.read(accountLockedNoticeProvider.notifier).state = false;
         _fetchUserInfo(session.user.id);
       } else if (event == AuthChangeEvent.signedOut || (event == AuthChangeEvent.tokenRefreshed && session == null)) {
+        _fetchGeneration++;
         final prevUid = state.valueOrNull?.id;
         final wasLoggedIn = prevUid != null;
+        _ref?.read(mfaChallengeRequiredProvider.notifier).state = false;
         state = const AsyncValue.data(null);
         if (wasLoggedIn && !_isManualLogout) {
           _ref?.read(sessionExpiredNoticeProvider.notifier).state = true;
@@ -99,12 +102,14 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   }
 
   Future<void> _fetchUserInfo(String userId) async {
+    final gen = ++_fetchGeneration;
     try {
       // Chỉ đặt loading nếu đổi user ID hoặc chưa có dữ liệu để tránh chớp UI khi app resume
       if (state.valueOrNull?.id != userId) {
         state = const AsyncValue.loading();
       }
       final data = await _repository.fetchUserInfo(userId);
+      if (!mounted || gen != _fetchGeneration) return;
       final userModel = UserModel.fromJson(data);
 
       if (userModel.isLocked) {
@@ -115,7 +120,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
           await _cleanupSessionSideEffects(userId);
           await _repository.logout();
         } finally {
-          state = const AsyncValue.data(null);
+          if (mounted && gen == _fetchGeneration) {
+            state = const AsyncValue.data(null);
+          }
         }
         return;
       }
@@ -125,11 +132,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
       if (_ref != null) {
         final mfaService = _ref.read(mfaServiceProvider);
         final needsMfa = await mfaService.needsMfaVerification();
+        if (!mounted || gen != _fetchGeneration) return;
         _ref.read(mfaChallengeRequiredProvider.notifier).state = needsMfa;
       }
 
-      state = AsyncValue.data(userModel);
+      if (!mounted || gen == _fetchGeneration) {
+        if (mounted) state = AsyncValue.data(userModel);
+      }
     } catch (e, st) {
+      if (!mounted || gen != _fetchGeneration) return;
       state = AsyncValue.error(e, st);
     }
   }

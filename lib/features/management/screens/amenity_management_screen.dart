@@ -43,6 +43,23 @@ class _AmenityManagementScreenState
   DateTime _selectedDate = DateTime.now();
   String _statusFilter =
       'all'; // 'all', 'pending', 'confirmed', 'completed', 'cancelled'
+
+  String _formatDepositStatus(String status) {
+    switch (status) {
+      case 'received':
+        return 'Đã nhận cọc';
+      case 'pending':
+        return 'Chờ đặt cọc';
+      case 'refunded':
+        return 'Đã hoàn cọc';
+      case 'forfeited':
+        return 'Đã khấu trừ cọc';
+      case 'none':
+        return 'Không yêu cầu cọc';
+      default:
+        return status;
+    }
+  }
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
@@ -174,7 +191,7 @@ class _AmenityManagementScreenState
                           ),
                           AppSpacing.h4,
                           Text(
-                            'Tiền cọc đã nộp: ${_currencyFormat.format(b.depositAmount)} (${b.depositStatus})',
+                            'Tiền cọc đã nộp: ${_currencyFormat.format(b.depositAmount)} (${_formatDepositStatus(b.depositStatus)})',
                             style: context.bodySmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
@@ -617,7 +634,7 @@ class _AmenityManagementScreenState
                 if (b.depositAmount > 0)
                   Chip(
                     label: Text(
-                      'Cọc: ${_currencyFormat.format(b.depositAmount)} (${b.depositStatus})',
+                      'Cọc: ${_currencyFormat.format(b.depositAmount)} (${_formatDepositStatus(b.depositStatus)})',
                       style: context.labelSmall?.tabularFigures(),
                     ),
                     padding: EdgeInsets.zero,
