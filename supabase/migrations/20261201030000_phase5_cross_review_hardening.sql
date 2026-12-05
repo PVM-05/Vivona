@@ -1259,10 +1259,10 @@ $function$;
 CREATE OR REPLACE FUNCTION public.generate_resident_activation_codes(
     p_building_id uuid DEFAULT NULL::uuid
 )
-RETURNS integer
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public', 'pg_catalog'
+SET search_path TO 'public', 'extensions', 'pg_catalog'
 AS $function$
 DECLARE
     v_is_service BOOLEAN := COALESCE(auth.jwt() ->> 'role', '') = 'service_role';
@@ -1314,17 +1314,21 @@ BEGIN
         v_count := v_count + 1;
     END LOOP;
 
-    RETURN v_count;
+    RETURN jsonb_build_object(
+        'success', TRUE,
+        'generated_count', v_count,
+        'message', 'Đã sinh thành công ' || v_count || ' mã kích hoạt cho cư dân.'
+    );
 END;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.generate_valid_bulk_invoices(
     p_period text,
-    p_due_date text,
-    p_mgmt_rate numeric DEFAULT 12000,
+    p_due_date timestamp with time zone,
+    p_target_apartment_ids uuid[] DEFAULT NULL::uuid[],
+    p_mgmt_rate numeric DEFAULT 10000,
     p_electric_rate numeric DEFAULT 3500,
-    p_water_rate numeric DEFAULT 15000,
-    p_target_apartment_ids uuid[] DEFAULT NULL::uuid[]
+    p_water_rate numeric DEFAULT 18000
 )
 RETURNS jsonb
 LANGUAGE plpgsql
