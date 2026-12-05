@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import 'package:excel/excel.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../data/models/financial_aging_report_model.dart';
 import '../../data/models/invoice_model.dart';
 import '../../data/models/issue_model.dart';
@@ -11,13 +13,20 @@ class ExcelExportHelper {
   static const String _xlsxMimeType =
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-  /// Mở hộp thoại chia sẻ/lưu file (giữ tương thích caller hiện tại; đã hỗ trợ đa nền tảng via saveAndShareBytes)
+  /// Mở hộp thoại chia sẻ file đa nền tảng cho caller dùng đường dẫn file nội bộ
   static Future<void> shareFile(
     String filePath, {
     String? subject,
     String? text,
   }) async {
-    // Trên Web/Mobile các hàm export* đã gọi saveAndShareBytes trực tiếp; hàm này giữ chữ ký tương thích ngược.
+    if (kIsWeb || filePath.trim().isEmpty) return;
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(filePath)],
+        subject: subject,
+        text: text,
+      ),
+    );
   }
 
   /// Xuất danh sách Hóa đơn ra file .xlsx (sinh workbook trên background isolate & tải đa nền tảng)

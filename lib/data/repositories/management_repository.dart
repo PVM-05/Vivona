@@ -776,8 +776,8 @@ class ManagementRepository {
         _defaultBuildingId != null && _defaultBuildingId.isNotEmpty;
     var query = _client.from('issue_ratings').select(
           hasBuilding
-              ? '*, users:user_id(full_name), issue_reports!inner(apartments!inner(building_id))'
-              : '*, users:user_id(full_name)',
+              ? '*, users:reporter_id(full_name), issue_reports!inner(apartments!inner(building_id))'
+              : '*, users:reporter_id(full_name)',
         );
     if (hasBuilding) {
       query = query.eq(

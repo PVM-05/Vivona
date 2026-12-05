@@ -64,26 +64,33 @@ void showAmenityQuickCheckInDialog({
           onPressed: () async {
             String token = codeController.text.trim();
             if (token.isEmpty) return;
-            if (token.startsWith('VIVONA-TICKET:') || token.startsWith('PKA-TICKET:')) {
+            final bool hasTicketPrefix =
+                token.startsWith('VIVONA-TICKET:') || token.startsWith('PKA-TICKET:');
+            if (hasTicketPrefix) {
               final parts = token.split(':');
               if (parts.length >= 2) {
-                token = parts[1];
+                token = parts[1].trim();
               }
             }
             Navigator.pop(ctx);
 
             try {
-              final Map<String, dynamic> result;
-              final bool isTicketToken =
-                  token.startsWith('TK-') || token.toUpperCase().startsWith('TICKET');
+              final repo = ref.read(amenityBookingRepositoryProvider);
+              Map<String, dynamic> result;
+              final bool isTicketToken = hasTicketPrefix ||
+                  token.startsWith('TK-') ||
+                  token.toUpperCase().startsWith('TICKET');
               if (isTicketToken) {
-                result = await ref
-                    .read(amenityBookingRepositoryProvider)
-                    .checkInTicket(token);
+                result = await repo.checkInTicket(token);
               } else {
-                result = await ref
-                    .read(amenityBookingRepositoryProvider)
-                    .checkInBooking(token);
+                try {
+                  result = await repo.checkInBooking(token);
+                  if (result['success'] != true) {
+                    result = await repo.checkInTicket(token);
+                  }
+                } catch (_) {
+                  result = await repo.checkInTicket(token);
+                }
               }
 
               if (selectedAmenityId != null) {
@@ -100,13 +107,17 @@ void showAmenityQuickCheckInDialog({
               ref.invalidate(pendingAmenityInspectionsProvider);
 
               if (context.mounted) {
+                final isSuccess = result['success'] == true;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
                       result['message']?.toString() ??
-                          'Xác nhận Check-in thành công!',
+                          (isSuccess
+                              ? 'Xác nhận Check-in thành công!'
+                              : 'Không thể Check-in vé tiện ích.'),
                     ),
-                    backgroundColor: AppStatusColors.paid,
+                    backgroundColor:
+                        isSuccess ? AppStatusColors.paid : AppTheme.error,
                   ),
                 );
               }

@@ -18,24 +18,32 @@ final allBuildingsProvider = FutureProvider<List<BuildingModel>>((ref) async {
 /// Danh sách các tòa nhà mà user hiện tại được phân quyền quản lý
 final userBuildingsProvider = FutureProvider<List<BuildingModel>>((ref) async {
   final repo = ref.watch(buildingRepositoryProvider);
-  String? userId;
-  try {
-    userId = SupabaseConfig.client.auth.currentUser?.id;
-  } catch (_) {}
+  final authUser = ref.watch(authProvider).valueOrNull;
+  String? userId = authUser?.id;
+  if (userId == null) {
+    try {
+      userId = SupabaseConfig.client.auth.currentUser?.id;
+    } catch (_) {}
+  }
 
   if (userId == null) {
-    return repo.getAllActiveBuildings();
+    return const <BuildingModel>[];
   }
 
   final assigned = await repo.getUserAssignedBuildings(userId);
   if (assigned.isNotEmpty) return assigned;
 
-  return repo.getAllActiveBuildings();
+  if (authUser?.isAdmin == true) {
+    return repo.getAllActiveBuildings();
+  }
+  return const <BuildingModel>[];
 });
 
 /// Quản lý ID tòa nhà đang được chọn làm ngữ cảnh làm việc của Ban Quản Lý
 class ActiveBuildingIdNotifier extends StateNotifier<String> {
   ActiveBuildingIdNotifier() : super(BuildingRepository.kDefaultCanonicalBuildingId);
+
+  String get currentBuildingId => state;
 
   void setBuildingId(String buildingId) {
     state = buildingId;
@@ -56,6 +64,17 @@ final activeBuildingIdProvider =
     final nextId = next.valueOrNull?.id;
     if (nextId == null || (prevId != null && prevId != nextId)) {
       notifier.reset();
+    }
+  });
+
+  // Đồng bộ tự động sang tòa nhà thật đầu tiên được phân quyền nếu ID hiện tại không thuộc danh sách
+  ref.listen<AsyncValue<List<BuildingModel>>>(userBuildingsProvider, (_, next) {
+    final list = next.valueOrNull;
+    if (list != null && list.isNotEmpty) {
+      final hasCurrent = list.any((b) => b.id == notifier.currentBuildingId);
+      if (!hasCurrent) {
+        notifier.setBuildingId(list.first.id);
+      }
     }
   });
 

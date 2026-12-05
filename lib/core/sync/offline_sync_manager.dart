@@ -140,19 +140,19 @@ class OfflineSyncManager {
     return action;
   }
 
-  /// Kích hoạt đồng bộ thủ công từ UI
+  /// Kích hoạt đồng bộ thủ công từ UI (cho phép probe lại mạng khi đang offline)
   Future<SyncResult> syncNow() async {
-    return processQueue();
+    return processQueue(forceProbe: true);
   }
 
   /// Tiến trình duyệt và xử lý các tác vụ trong hàng đợi theo thứ tự FIFO
-  Future<SyncResult> processQueue() async {
+  Future<SyncResult> processQueue({bool forceProbe = false}) async {
     if (_isSyncing) {
       debugPrint('[OfflineSyncManager] Tiến trình đồng bộ đang chạy, bỏ qua gọi trùng');
       return const SyncResult(processedCount: 0, successCount: 0, failedCount: 0);
     }
 
-    if (!_isOnline) {
+    if (!_isOnline && !forceProbe) {
       debugPrint('[OfflineSyncManager] Đang ngoại tuyến, tạm hoãn đồng bộ');
       await _updatePendingCount();
       return const SyncResult(processedCount: 0, successCount: 0, failedCount: 0);
@@ -175,7 +175,7 @@ class OfflineSyncManager {
       processedCount = pendingActions.length;
 
       for (final action in pendingActions) {
-        if (!_isOnline) {
+        if (!_isOnline && !forceProbe) {
           debugPrint('[OfflineSyncManager] Mất kết nối trong lúc đồng bộ, tạm dừng');
           break;
         }
@@ -189,6 +189,11 @@ class OfflineSyncManager {
 
         try {
           await _executeSingleAction(action);
+
+          if (!_isOnline) {
+            _isOnline = true;
+            _notifyState();
+          }
 
           // Thành công: Xóa khỏi hàng đợi để tối ưu bộ nhớ
           await _storage.removeAction(action.id);
@@ -276,6 +281,7 @@ class OfflineSyncManager {
 
   Future<void> resetForSignOut() async {
     _hasRecoveredStuck = false;
+    _isOnline = true;
     _currentState = _currentState.copyWith(
       isOnline: _isOnline,
       isSyncing: false,

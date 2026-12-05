@@ -326,9 +326,13 @@ class IssueRepository {
     required int qualityRating,
     String? comment,
   }) async {
+    final overall =
+        ((speedRating + attitudeRating + qualityRating) / 3.0).round().clamp(1, 5);
     final response = await _client.from('issue_ratings').insert({
       'issue_report_id': issueReportId,
       'reporter_id': reporterId,
+      'user_id': reporterId,
+      'rating': overall,
       'speed_rating': speedRating,
       'attitude_rating': attitudeRating,
       'quality_rating': qualityRating,
@@ -346,7 +350,10 @@ class IssueRepository {
     required int qualityRating,
     String? comment,
   }) async {
+    final overall =
+        ((speedRating + attitudeRating + qualityRating) / 3.0).round().clamp(1, 5);
     final response = await _client.from('issue_ratings').update({
+      'rating': overall,
       'speed_rating': speedRating,
       'attitude_rating': attitudeRating,
       'quality_rating': qualityRating,

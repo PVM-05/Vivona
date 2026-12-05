@@ -19,11 +19,14 @@ class FinancialReportFilter {
     String? period,
     String? buildingId,
     String? bucketFilter,
+    bool clearPeriod = false,
+    bool clearBuildingId = false,
+    bool clearBucketFilter = false,
   }) {
     return FinancialReportFilter(
-      period: period ?? this.period,
-      buildingId: buildingId ?? this.buildingId,
-      bucketFilter: bucketFilter ?? this.bucketFilter,
+      period: clearPeriod ? null : (period ?? this.period),
+      buildingId: clearBuildingId ? null : (buildingId ?? this.buildingId),
+      bucketFilter: clearBucketFilter ? null : (bucketFilter ?? this.bucketFilter),
     );
   }
 }

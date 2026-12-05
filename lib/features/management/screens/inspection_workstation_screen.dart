@@ -72,7 +72,7 @@ class _InspectionWorkstationScreenState
         '${hex(bytes[4])}${hex(bytes[5])}-'
         '${hex(bytes[6])}${hex(bytes[7])}-'
         '${hex(bytes[8])}${hex(bytes[9])}-'
-        '${bytes[10]}${hex(bytes[11])}${hex(bytes[12])}${hex(bytes[13])}${hex(bytes[14])}${hex(bytes[15])}';
+        '${hex(bytes[10])}${hex(bytes[11])}${hex(bytes[12])}${hex(bytes[13])}${hex(bytes[14])}${hex(bytes[15])}';
   }
 
   String get _effectiveHandoverId => widget.existingHandoverId ?? _draftHandoverId;

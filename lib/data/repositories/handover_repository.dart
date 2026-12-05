@@ -191,6 +191,29 @@ class HandoverRepository {
         if (!_isValidUuid(data['conducted_by']?.toString())) {
           data.remove('conducted_by');
         }
+        // Tự động gắn resident_id đang cư trú hợp lệ nếu chưa truyền vào để cư dân thấy và ký được
+        if (!_isValidUuid(data['resident_id']?.toString()) &&
+            _isValidUuid(handover.apartmentId)) {
+          final residents = await _supabase
+              .from('residents_apartments')
+              .select('user_id, relation_role')
+              .eq('apartment_id', handover.apartmentId)
+              .eq('status', 'active');
+          final list = (residents as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          if (list.isNotEmpty) {
+            list.sort((a, b) {
+              final aOwner = a['relation_role'] == 'owner' ? 0 : 1;
+              final bOwner = b['relation_role'] == 'owner' ? 0 : 1;
+              return aOwner.compareTo(bOwner);
+            });
+            final resolvedUserId = list.first['user_id']?.toString();
+            if (_isValidUuid(resolvedUserId)) {
+              data['resident_id'] = resolvedUserId;
+            }
+          }
+        }
         data['staff_signature_url'] = fileName;
         data['staff_signed_at'] = DateTime.now().toIso8601String();
         data['status'] = 'pending_resident';

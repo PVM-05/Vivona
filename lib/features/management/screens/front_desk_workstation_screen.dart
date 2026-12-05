@@ -480,16 +480,7 @@ class _FrontDeskWorkstationScreenState
                                 ElevatedButton(
                                   onPressed: _processingPassCodes.contains(pass.passCode)
                                       ? null
-                                      : () async {
-                                          setState(() => _processingPassCodes.add(pass.passCode));
-                                          try {
-                                            await _processVisitorCode(pass.passCode);
-                                          } finally {
-                                            if (mounted) {
-                                              setState(() => _processingPassCodes.remove(pass.passCode));
-                                            }
-                                          }
-                                        },
+                                      : () => _processVisitorCode(pass.passCode),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppTheme.textSuccess,
                                     foregroundColor: cs.onPrimary,

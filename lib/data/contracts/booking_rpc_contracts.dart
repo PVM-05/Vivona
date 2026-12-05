@@ -79,7 +79,6 @@ class CancelAmenityBookingRequestDto {
 
   Map<String, dynamic> toRpcParams() => {
     'p_booking_id': bookingId,
-    if (reason != null && reason!.isNotEmpty) 'p_reason': reason,
   };
 }
 

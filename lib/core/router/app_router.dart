@@ -164,10 +164,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Tuyến công khai (tra cứu xác thực hóa đơn/biên lai điện tử qua QR)
       if (isPublicRoute) return null;
 
-      // Đang trong luồng khôi phục mật khẩu (xác thực OTP hoặc đặt lại mật khẩu) → không tự redirect ra trang chủ
-      if (isRecoveryRoute) return null;
-
       // Phiên đăng nhập đang ở cấp độ AAL1 nhưng tài khoản yêu cầu AAL2 (MFA TOTP Gate)
+      // Đặt TRƯỚC isRecoveryRoute để không thể dùng /reset-password vượt cổng MFA
       if (isLoggedIn && needsMfa) {
         if (state.matchedLocation != AppRoutes.mfaChallenge) {
           return AppRoutes.mfaChallenge;
@@ -177,6 +175,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (isLoggedIn && !needsMfa && state.matchedLocation == AppRoutes.mfaChallenge) {
         return user.isManagement ? AppRoutes.managementHome : AppRoutes.residentHome;
       }
+
+      // Đang trong luồng khôi phục mật khẩu (xác thực OTP hoặc đặt lại mật khẩu) → không tự redirect ra trang chủ
+      if (isRecoveryRoute) return null;
 
       // Chưa đăng nhập → về login
       if (!isLoggedIn && !isAuthRoute) return AppRoutes.login;

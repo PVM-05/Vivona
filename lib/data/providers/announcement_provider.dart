@@ -9,7 +9,12 @@ final announcementsStreamProvider = StreamProvider<List<AnnouncementModel>>((ref
   final effectiveBuildingId = ref.watch(effectiveBuildingIdProvider);
   return repo.streamAnnouncements().map((list) {
     final sortedList = List<Map<String, dynamic>>.from(list);
-    sortedList.sort((a, b) => DateTime.parse(b['created_at']).compareTo(DateTime.parse(a['created_at'])));
+    sortedList.sort((a, b) {
+      final aPinned = a['is_pinned'] == true ? 0 : 1;
+      final bPinned = b['is_pinned'] == true ? 0 : 1;
+      if (aPinned != bPinned) return aPinned.compareTo(bPinned);
+      return DateTime.parse(b['created_at']).compareTo(DateTime.parse(a['created_at']));
+    });
     final models = sortedList.map((e) => AnnouncementModel.fromJson(e)).toList();
     if (effectiveBuildingId == null || effectiveBuildingId.isEmpty) {
       return models;
@@ -32,36 +37,55 @@ final residentAnnouncementsProvider = Provider<AsyncValue<List<AnnouncementModel
   return announcementsAsync.whenData((allAnnouncements) {
     final residentApts = aptsAsync.valueOrNull ?? [];
     
-    // Thu thập danh sách mã căn hộ và tòa nhà của cư dân
+    // Thu thập danh sách mã căn hộ, block và tầng của cư dân
     final userAptCodes = <String>{};
     final userBlocks = <String>{};
+    final userBlockCodes = <String>{};
+    final userFloors = <String>{};
 
-    for (final ra in residentApts) {
-      final apt = ra['apartments'] as Map<String, dynamic>?;
-      if (apt != null) {
-        final code = (apt['code'] as String?)?.toUpperCase() ?? '';
-        if (code.isNotEmpty) {
-          userAptCodes.add(code);
-          if (code.startsWith('A')) userBlocks.add('block_a');
-          if (code.startsWith('B')) userBlocks.add('block_b');
+    void collectAptTokens(Map<String, dynamic>? apt) {
+      if (apt == null) return;
+      final code = (apt['code'] as String?)?.trim().toUpperCase() ?? '';
+      if (code.isNotEmpty) {
+        userAptCodes.add(code);
+        final blockPrefixMatch = RegExp(r'^([A-Z]+)').firstMatch(code);
+        if (blockPrefixMatch != null) {
+          final blk = blockPrefixMatch.group(1)!;
+          userBlockCodes.add(blk);
+          userBlocks.add('block_${blk.toLowerCase()}');
         }
-        final bCode = (apt['building_code'] as String?)?.toLowerCase() ?? '';
-        if (bCode.isNotEmpty) {
-          userBlocks.add('block_$bCode');
+        final floorMatch = RegExp(r'^[A-Z]+(\d{2})').firstMatch(code);
+        if (floorMatch != null) {
+          final padded = floorMatch.group(1)!;
+          userFloors.add(padded);
+          final parsed = int.tryParse(padded);
+          if (parsed != null) userFloors.add('$parsed');
+        }
+      }
+      final bCode = (apt['building_code'] as String?)?.trim() ?? '';
+      if (bCode.isNotEmpty) {
+        userBlockCodes.add(bCode.toUpperCase());
+        userBlocks.add('block_${bCode.toLowerCase()}');
+      }
+      final floorNum = apt['floor_number'];
+      if (floorNum is num) {
+        final f = floorNum.toInt();
+        userFloors.add('$f');
+        userFloors.add(f.toString().padLeft(2, '0'));
+      } else if (floorNum is String && floorNum.trim().isNotEmpty) {
+        final f = int.tryParse(floorNum.trim());
+        if (f != null) {
+          userFloors.add('$f');
+          userFloors.add(f.toString().padLeft(2, '0'));
         }
       }
     }
 
+    for (final ra in residentApts) {
+      collectAptTokens(ra['apartments'] as Map<String, dynamic>?);
+    }
     if (selectedApt != null) {
-      final apt = selectedApt['apartments'] as Map<String, dynamic>?;
-      if (apt != null) {
-        final code = (apt['code'] as String?)?.toUpperCase() ?? '';
-        if (code.isNotEmpty) {
-          userAptCodes.add(code);
-          if (code.startsWith('A')) userBlocks.add('block_a');
-          if (code.startsWith('B')) userBlocks.add('block_b');
-        }
-      }
+      collectAptTokens(selectedApt['apartments'] as Map<String, dynamic>?);
     }
 
     final hasBuildingScoped = allAnnouncements.any(
@@ -81,12 +105,44 @@ final residentAnnouncementsProvider = Provider<AsyncValue<List<AnnouncementModel
       // 1. Dành cho toàn bộ cư dân
       if (announcement.targetType == 'all') return true;
 
-      // 2. Dành cho Block cụ thể
+      // 2. Dành cho Block cụ thể (cả format mới 'block' + targetValue và legacy 'block_a')
       if (userBlocks.contains(announcement.targetType)) return true;
+      if (announcement.targetType == 'block') {
+        final rawTarget =
+            (announcement.targetValue ?? announcement.targetApartment ?? '')
+                .trim()
+                .toUpperCase()
+                .replaceFirst(RegExp(r'^BLOCK[_\s]*'), '')
+                .replaceFirst(RegExp(r'^T[OÒ]A\s*'), '');
+        if (rawTarget.isNotEmpty && userBlockCodes.contains(rawTarget)) {
+          return true;
+        }
+      }
 
-      // 3. Dành riêng cho căn hộ cụ thể
+      // 3. Dành cho Tầng cụ thể ('floor' + targetValue)
+      if (announcement.targetType == 'floor') {
+        final rawFloor =
+            (announcement.targetValue ?? announcement.targetApartment ?? '')
+                .trim()
+                .toUpperCase()
+                .replaceFirst(RegExp(r'^T[ẦA]NG\s*'), '');
+        if (rawFloor.isNotEmpty) {
+          if (userFloors.contains(rawFloor)) return true;
+          final parsed = int.tryParse(rawFloor);
+          if (parsed != null &&
+              (userFloors.contains('$parsed') ||
+                  userFloors.contains(parsed.toString().padLeft(2, '0')))) {
+            return true;
+          }
+        }
+      }
+
+      // 4. Dành riêng cho căn hộ cụ thể
       if (announcement.targetType == 'apartment') {
-        final target = announcement.targetApartment?.toUpperCase().trim();
+        final target =
+            (announcement.targetValue ?? announcement.targetApartment)
+                ?.toUpperCase()
+                .trim();
         if (target != null && userAptCodes.contains(target)) return true;
       }
 

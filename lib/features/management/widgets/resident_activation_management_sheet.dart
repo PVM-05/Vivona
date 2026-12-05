@@ -1,14 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/cross_platform_file_export.dart';
 import '../../../core/utils/error_formatter.dart';
-import '../../../core/utils/excel_export_helper.dart';
 import '../../../data/models/resident_activation_model.dart';
 import '../../../data/providers/building_provider.dart';
 import '../../../data/providers/resident_activation_provider.dart';
@@ -712,17 +710,12 @@ class _ResidentActivationManagementSheetState
         );
       }
 
-      final dir = await getApplicationDocumentsDirectory();
       final date = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final filePath = '${dir.path}/Danh_Sach_Ma_Kich_Hoat_$date.csv';
-
-      final file = File(filePath);
-      await file.writeAsBytes(utf8.encode(buffer.toString()));
-
-      await ExcelExportHelper.shareFile(
-        filePath,
-        subject: 'Danh sách mã kích hoạt cư dân',
-        text: 'File CSV danh sách mã kích hoạt căn hộ phục vụ bàn giao',
+      await saveAndShareBytes(
+        bytes: Uint8List.fromList(utf8.encode(buffer.toString())),
+        fileName: 'Danh_Sach_Ma_Kich_Hoat_$date.csv',
+        mimeType: 'text/csv',
+        shareText: 'Danh sách mã kích hoạt căn hộ phục vụ bàn giao',
       );
     } catch (e) {
       if (mounted) {

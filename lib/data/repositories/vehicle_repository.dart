@@ -163,9 +163,8 @@ class VehicleRepository {
       if (slotId != null && slotId.isNotEmpty) {
         await _client.from('parking_slots').update({
           'status': 'available',
-          'apartment_id': null,
-          'license_plate': null,
-          'assigned_date': null,
+          'assigned_apartment_id': null,
+          'assigned_vehicle_id': null,
           'updated_at': DateTime.now().toIso8601String(),
         }).eq('id', slotId);
       }
@@ -234,27 +233,21 @@ class VehicleRepository {
 
     await _client.from('vehicles').update(updates).eq('id', vehicleId);
 
-    // Nếu gán parking slot, cập nhật parking_slots thành occupied và gán license_plate / apartment_id
+    // Nếu gán parking slot, cập nhật parking_slots thành occupied và gán assigned_vehicle_id / assigned_apartment_id
     if (parkingSlotId != null && parkingSlotId.trim().isNotEmpty) {
-      try {
-        final vehicleRes = await _client
-            .from('vehicles')
-            .select('license_plate, apartment_id')
-            .eq('id', vehicleId)
-            .maybeSingle();
-        final plate = vehicleRes?['license_plate'] as String?;
-        final aptId = vehicleRes?['apartment_id'] as String?;
+      final vehicleRes = await _client
+          .from('vehicles')
+          .select('apartment_id')
+          .eq('id', vehicleId)
+          .maybeSingle();
+      final aptId = vehicleRes?['apartment_id'] as String?;
 
-        await _client.from('parking_slots').update({
-          'status': 'occupied',
-          'license_plate': plate,
-          'apartment_id': aptId,
-          'assigned_date': DateTime.now().toIso8601String(),
-          'updated_at': DateTime.now().toIso8601String(),
-        }).eq('id', parkingSlotId);
-      } catch (e) {
-        AppLogger.w('Không thể cập nhật trạng thái occupied cho parking_slot $parkingSlotId: $e');
-      }
+      await _client.from('parking_slots').update({
+        'status': 'occupied',
+        'assigned_vehicle_id': vehicleId,
+        'assigned_apartment_id': aptId,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', parkingSlotId.trim());
     }
   }
 
@@ -270,9 +263,8 @@ class VehicleRepository {
       if (slotId != null && slotId.isNotEmpty) {
         await _client.from('parking_slots').update({
           'status': 'available',
-          'apartment_id': null,
-          'license_plate': null,
-          'assigned_date': null,
+          'assigned_apartment_id': null,
+          'assigned_vehicle_id': null,
           'updated_at': DateTime.now().toIso8601String(),
         }).eq('id', slotId);
       }

@@ -62,7 +62,12 @@ class MfaService {
           aal.nextLevel == AuthenticatorAssuranceLevels.aal2;
     } catch (e) {
       debugPrint('[MfaService] Lỗi kiểm tra mức độ xác thực AAL: $e');
-      return false;
+      // Fail-closed: nếu người dùng đã bật MFA hoặc không xác minh được thì yêu cầu xác thực MFA
+      try {
+        return await isMfaEnrolled();
+      } catch (_) {
+        return true;
+      }
     }
   }
 

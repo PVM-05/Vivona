@@ -296,7 +296,8 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
     final now = DateTime.now();
     return List.generate(count, (i) {
       final date = DateTime(now.year, now.month - i, 1);
-      return '${date.month}/${date.year}';
+      final mm = date.month.toString().padLeft(2, '0');
+      return '$mm/${date.year}';
     });
   }
 
@@ -328,7 +329,7 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
               onChanged: (val) {
                 ref
                     .read(financialReportFilterProvider.notifier)
-                    .update((state) => state.copyWith(period: val));
+                    .update((state) => state.copyWith(period: val, clearPeriod: val == null));
               },
             ),
           );
@@ -660,8 +661,10 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
         ref
             .read(financialReportFilterProvider.notifier)
             .update(
-              (state) =>
-                  state.copyWith(bucketFilter: isSelected ? null : bucketKey),
+              (state) => state.copyWith(
+                bucketFilter: isSelected ? null : bucketKey,
+                clearBucketFilter: isSelected,
+              ),
             );
       },
       child: Container(
@@ -834,7 +837,7 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
                 onPressed: () {
                   ref
                       .read(financialReportFilterProvider.notifier)
-                      .update((state) => state.copyWith(bucketFilter: null));
+                      .update((state) => state.copyWith(clearBucketFilter: true));
                 },
                 child: const Text('Bỏ lọc xô'),
               ),

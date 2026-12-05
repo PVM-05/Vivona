@@ -218,8 +218,26 @@ class DebtorApartmentModel {
           (json['unpaid_invoice_count'] as num?)?.toInt() ??
           0,
       oldestDueDate: parsedDate,
-      riskLevel: (json['risk_level'] ?? json['bucket'])?.toString() ?? '0_30',
+      riskLevel: _normalizeRiskLevel((json['risk_level'] ?? json['bucket'])?.toString()),
     );
+  }
+
+  static String _normalizeRiskLevel(String? raw) {
+    switch (raw?.trim()) {
+      case '0_to_30':
+      case '0_30':
+        return '0_30';
+      case '31_to_60':
+      case '31_60':
+        return '31_60';
+      case '61_to_90':
+      case '61_90':
+        return '61_90';
+      case 'over_90':
+        return 'over_90';
+      default:
+        return '0_30';
+    }
   }
 
   bool get isSevereRisk => riskLevel == 'over_90' || maxDaysOverdue > 90;

@@ -49,11 +49,17 @@ class UserModel {
     );
   }
 
-  bool get isAdmin => role == 'admin' || role == 'management';
+  bool get isAdmin =>
+      role == 'admin' ||
+      role == 'management' ||
+      role == 'manager' ||
+      role == 'owner';
   bool get isAccountant => role == 'accountant';
   bool get isTechnician => role == 'technician';
+  bool get isFrontDesk =>
+      role == 'staff' || role == 'receptionist' || role == 'security';
   bool get isResident => role == 'resident';
-  bool get isManagement => isAdmin || isAccountant || isTechnician;
+  bool get isManagement => isAdmin || isAccountant || isTechnician || isFrontDesk;
 
   String get roleDisplayName => roleToDisplayName(role);
 
@@ -61,11 +67,19 @@ class UserModel {
     switch (role) {
       case 'admin':
       case 'management':
+      case 'manager':
+      case 'owner':
         return 'Quản trị viên';
       case 'accountant':
         return 'Kế toán';
       case 'technician':
         return 'Kỹ thuật viên';
+      case 'receptionist':
+        return 'Lễ tân';
+      case 'security':
+        return 'An ninh';
+      case 'staff':
+        return 'Nhân viên BQL';
       case 'resident':
         return 'Cư dân';
       default:

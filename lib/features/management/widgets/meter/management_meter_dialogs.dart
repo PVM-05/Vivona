@@ -12,6 +12,7 @@ import '../../../../core/widgets/app_storage_image.dart';
 import '../../../../data/models/building_utility_rate_model.dart';
 import '../../../../data/models/meter_reading_submission_model.dart';
 import '../../../../data/providers/auth_provider.dart';
+import '../../../../data/providers/management_provider.dart';
 import '../../../../data/providers/meter_reading_provider.dart';
 
 class _BatchRowData {
@@ -406,7 +407,39 @@ Future<void> showMeterBatchRecordDialog({
 
   try {
     final period = result['period'] as String;
-    final payload = result['payload'] as List<Map<String, dynamic>>;
+    final rawPayload = result['payload'] as List<Map<String, dynamic>>;
+
+    final apartments = ref.read(apartmentsProvider).valueOrNull ??
+        (await ref.read(apartmentsProvider.future)) ??
+        const [];
+    final codeToId = <String, String>{
+      for (final apt in apartments) apt.code.trim().toUpperCase(): apt.id,
+    };
+
+    final missingCodes = <String>[];
+    final payload = <Map<String, dynamic>>[];
+    for (final row in rawPayload) {
+      final code = (row['apartment_code'] as String? ?? '').trim();
+      final aptId = codeToId[code.toUpperCase()];
+      if (aptId == null || aptId.isEmpty) {
+        missingCodes.add(code);
+      } else {
+        payload.add({
+          ...row,
+          'apartment_id': aptId,
+        });
+      }
+    }
+
+    if (missingCodes.isNotEmpty) {
+      if (context.mounted) {
+        AppSnackBar.showError(
+          context,
+          'Không tìm thấy mã căn hộ trong tòa nhà: ${missingCodes.join(', ')}',
+        );
+      }
+      return;
+    }
 
     final res = await ref
         .read(meterReadingRepositoryProvider)
