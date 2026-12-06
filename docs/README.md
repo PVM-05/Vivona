@@ -10,21 +10,18 @@ Toàn bộ tài liệu dự án được quy hoạch tinh gọn theo 7 nhóm chu
 | STT | Phân nhóm | Tài liệu | Nội dung cốt lõi |
 | :---: | :--- | :--- | :--- |
 | 1 | **Sản phẩm & Nghiệp vụ** | [PRODUCT_SPECIFICATION.md](./PRODUCT_SPECIFICATION.md) | Đặc tả PRD & SRS thương mại cho 7 vai trò người dùng trên Mobile & Web Workstation. |
-| 2 | **Lộ trình & Thương mại** | [COMMERCIAL_PRODUCT_ROADMAP.md](./COMMERCIAL_PRODUCT_ROADMAP.md) | Lộ trình phát triển sản phẩm thương mại hóa B2B SaaS. |
-| 3 | **Hồ sơ Đề xuất B2B** | [PITCH_DECK_PROPOSAL.md](./PITCH_DECK_PROPOSAL.md) | Hồ sơ giới thiệu giải pháp PropTech, ma trận tính năng, bảng giá SaaS & phân tích ROI. |
-| 4 | **Kiến trúc & Bảo mật** | [ARCHITECTURE.md](./ARCHITECTURE.md) | Clean Architecture, Feature-First, Riverpod Reactive State, Offline Sync, Multi-Tenant Security. |
-| 5 | **Cơ sở dữ liệu & ERD** | [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) / [ERD.dbml](./ERD.dbml) | Đặc tả lược đồ PostgreSQL đa cơ sở (`organizations` -> `buildings` -> `apartments`), Indexes & Triggers. |
-| 6 | **Hợp đồng API & RPC** | [API_AND_RPC.md](./API_AND_RPC.md) | Danh mục 25+ Stored Procedures (ACID RPCs) và 4 Supabase Edge Functions (`create-vnpay-url`, `vnpay-ipn`, `sepay-webhook`, `send-fcm-notification`). |
-| 7 | **Chính sách RLS Đa tầng** | [RLS-policy.md](./RLS-policy.md) | Đặc tả Row Level Security cách ly theo `building_id`/`organization_id`, cổng MFA AAL2 (`is_super_admin`, `is_building_staff`). |
-| 8 | **An ninh Khóa & Bí mật** | [security/SUPABASE_KEY_ROTATION.md](./security/SUPABASE_KEY_ROTATION.md) | Quy trình bảo mật và xoay vòng khóa Supabase, `building_payment_secrets`, SePay & VNPay. |
-| 9 | **SOP Vận hành Ban Quản Lý** | [QUY_TRINH_VAN_HANH_BQL_SOP.md](./QUY_TRINH_VAN_HANH_BQL_SOP.md) | Quy trình thao tác chuẩn hàng ngày cho Ban Quản Lý, Kế toán, Kỹ thuật viên và Lễ tân. |
-| 10 | **Bàn giao Vận hành Chung cư** | [BAN_GIAO_VAN_HANH.md](./BAN_GIAO_VAN_HANH.md) | Hướng dẫn khởi tạo tòa nhà, cấu trúc Excel import hàng loạt và nghiệm thu vận hành. |
-| 11 | **Vận hành Chuỗi Nhà trọ / CHDV** | [BAN_GIAO_PHONG_TRO.md](./BAN_GIAO_PHONG_TRO.md) | Hướng dẫn cấu hình biểu giá điện nước, hợp đồng thuê và bàn giao tài sản cho mô hình căn hộ dịch vụ. |
-| 12 | **Tích hợp Thanh toán SePay** | [SEPAY_INTEGRATION_GUIDE.md](./SEPAY_INTEGRATION_GUIDE.md) | Hướng dẫn kết nối VietQR động Napas 247 & Webhook gạch nợ tự động 24/7 qua SePay. |
-| 13 | **Sổ tay Triển khai (Playbook)** | [DEPLOYMENT_PLAYBOOK.md](./DEPLOYMENT_PLAYBOOK.md) | Quy trình đóng gói, cấu hình biến môi trường (`--dart-define`) và triển khai đa nền tảng. |
-| 14 | **Hướng dẫn Staging & Promotion** | [STAGING_SETUP_GUIDE.md](./STAGING_SETUP_GUIDE.md) | Quy trình dựng Staging tách biệt, chạy `rls_and_rpc_runtime_smoke.sql` và thăng cấp an toàn lên Production. |
-| 15 | **Kiểm thử & Đảm bảo Chất lượng** | [TESTING_AND_QA.md](./TESTING_AND_QA.md) | Chiến lược TDD, `1,380+` automated test cases (Unit, Widget, Contract, E2E, Security RLS) và CI Quality Gate. |
-| 16 | **Pháp lý & Bảo vệ Dữ liệu (PDPL)** | [PRIVACY_POLICY.md](./PRIVACY_POLICY.md) / [TERMS_OF_SERVICE.md](./TERMS_OF_SERVICE.md) | Chính sách bảo vệ dữ liệu cá nhân theo Luật 91/2025/QH15 & Nghị định 356/2025/NĐ-CP và Điều khoản sử dụng. |
+| 2 | **Hồ sơ Đề xuất B2B** | [PITCH_DECK_PROPOSAL.md](./PITCH_DECK_PROPOSAL.md) | Hồ sơ giới thiệu giải pháp PropTech, ma trận tính năng, bảng giá SaaS & phân tích ROI. |
+| 3 | **Kiến trúc & Bảo mật** | [ARCHITECTURE.md](./ARCHITECTURE.md) | Clean Architecture, Feature-First, Riverpod Reactive State, Offline Sync, Multi-Tenant Security. |
+| 4 | **Cơ sở dữ liệu & ERD** | [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) / [ERD.dbml](./ERD.dbml) | Đặc tả lược đồ PostgreSQL đa cơ sở (`organizations` -> `buildings` -> `apartments`), Indexes & Triggers. |
+| 5 | **Hợp đồng API & RPC** | [API_AND_RPC.md](./API_AND_RPC.md) | Danh mục 25+ Stored Procedures (ACID RPCs) và 4 Supabase Edge Functions (`create-vnpay-url`, `vnpay-ipn`, `sepay-webhook`, `send-fcm-notification`). |
+| 6 | **Chính sách RLS Đa tầng** | [RLS-policy.md](./RLS-policy.md) | Đặc tả Row Level Security cách ly theo `building_id`/`organization_id`, cổng MFA AAL2 (`is_super_admin`, `is_building_staff`). |
+| 7 | **An ninh Khóa & Bí mật** | [security/SUPABASE_KEY_ROTATION.md](./security/SUPABASE_KEY_ROTATION.md) | Quy trình bảo mật và xoay vòng khóa Supabase, `building_payment_secrets`, SePay & VNPay. |
+| 8 | **SOP Vận hành Ban Quản Lý** | [QUY_TRINH_VAN_HANH_BQL_SOP.md](./QUY_TRINH_VAN_HANH_BQL_SOP.md) | Quy trình thao tác chuẩn hàng ngày cho Ban Quản Lý, Kế toán, Kỹ thuật viên và Lễ tân. |
+| 9 | **Tích hợp Thanh toán SePay** | [SEPAY_INTEGRATION_GUIDE.md](./SEPAY_INTEGRATION_GUIDE.md) | Hướng dẫn kết nối VietQR động Napas 247 & Webhook gạch nợ tự động 24/7 qua SePay. |
+| 10 | **Sổ tay Triển khai & Bàn giao** | [DEPLOYMENT_PLAYBOOK.md](./DEPLOYMENT_PLAYBOOK.md) | Quy trình đóng gói, cấu hình đa mô hình tài sản (Chung cư / Nhà trọ / CHDV), onboarding 7 ngày & nghiệm thu UAT. |
+| 11 | **Hướng dẫn Staging & Promotion** | [STAGING_SETUP_GUIDE.md](./STAGING_SETUP_GUIDE.md) | Quy trình dựng Staging tách biệt, chạy `rls_and_rpc_runtime_smoke.sql` và thăng cấp an toàn lên Production. |
+| 12 | **Kiểm thử & Đảm bảo Chất lượng** | [TESTING_AND_QA.md](./TESTING_AND_QA.md) | Chiến lược TDD, automated test suites (Unit, Widget, Contract, E2E, Security RLS) và CI Quality Gate. |
+| 13 | **Pháp lý & Bảo vệ Dữ liệu (PDPL)** | [PRIVACY_POLICY.md](./PRIVACY_POLICY.md) / [TERMS_OF_SERVICE.md](./TERMS_OF_SERVICE.md) | Chính sách bảo vệ dữ liệu cá nhân theo Luật 91/2025/QH15 & Nghị định 356/2025/NĐ-CP và Điều khoản sử dụng. |
 
 ---
 

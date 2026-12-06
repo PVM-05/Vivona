@@ -132,3 +132,23 @@ Trong 30 ngày đầu sau ngày Go-Live, khách hàng được hưởng chế đ
 - **Hỗ trợ On-site:** Có chuyên viên thường trực tại văn phòng Ban Quản Lý trong các ngày cao điểm thu phí (từ ngày 01 đến ngày 05 hàng tháng).
 - **Báo cáo định kỳ:** Cung cấp báo cáo phân tích hiệu suất thu phí, tỷ lệ cư dân sử dụng app và thời gian xử lý sự cố hàng tuần cho Chủ đầu tư / Ban Quản Trị.
 
+---
+
+## Chương 6: Cấu Hình Đa Mô Hình Tài Sản & Tiêu Chí Nghiệm Thu UAT
+
+### 6.1. Thiết Lập Tham Số Theo Loại Hình Bất Động Sản (`buildings.property_type`)
+
+| Loại Hình | Giá Trị `property_type` | Cấu Hình Đặc Trưng | Hành Vi Giao Diện & Nghiệp Vụ |
+| :--- | :--- | :--- | :--- |
+| **Chung Cư Cao Tầng** | `apartment_building` | • Bắt buộc mã căn chuẩn `A0110` (`strictApartmentFormat`).<br>• Phí quản lý tính theo diện tích `m²`.<br>• Mở sổ Quỹ Bảo Trì 2% theo Luật Nhà ở 2023. | Hiển thị đầy đủ Quỹ Bảo Trì, Thẻ Xe/Ô đỗ, Đặt chỗ tiện ích, Biểu quyết theo `m²`. |
+| **Chuỗi Nhà Trọ / Dãy Trọ** | `boarding_house` | • Mã phòng linh hoạt (`P101`, `101`, `Phòng 3`).<br>• Tiền phòng cố định theo tháng (`rent_price`).<br>• Tự động ẩn Quỹ Bảo Trì 2%. | Tối giản tập trung Tiền phòng, Điện nước công tơ/đầu người, Rác, Wifi, Sự cố. |
+| **Căn Hộ Dịch Vụ (CHDV)** | `serviced_apartment` | • Mã phòng linh hoạt, hợp đồng ngắn/dài hạn.<br>• Tính phí trọn gói theo gói dịch vụ. | Hiển thị tiện ích dịch vụ, thẻ xe và biên lai điện tử. |
+
+> **Lưu ý Vận Hành Song Song (Nhà Trọ / CHDV):** Trong tháng đầu tiên (Month 1 Parallel Run), đơn vị vận hành tiếp tục đối chiếu sổ cũ song song với báo cáo trên Vivona; khi khớp 100% ở cuối tháng đầu sẽ chuyển hoàn toàn sang Vivona từ tháng thứ 2.
+
+### 6.2. Tiêu Chí Nghiệm Thu UAT Cốt Lõi (Go-Live Sign-Off)
+1. **Cách ly đa tenant & RBAC (UAT-01):** Tài khoản cư dân chỉ xem được căn hộ thuộc quyền; nhân sự bị chặn đúng vai trò theo tòa nhà ở cả UI (`RoleGuard`) và PostgreSQL RLS.
+2. **Thu phí VietQR / VNPay & Sổ cái (UAT-02, UAT-03):** Hóa đơn tính đúng biểu giá động, gạch nợ tự động qua `sepay-webhook` / `vnpay-ipn` kèm bút toán sổ cái kép, không cho phép sửa/xóa hóa đơn đã thanh toán.
+3. **Vận hành hiện trường (UAT-04 → UAT-08):** Bàn giao căn hộ `confirmed` bất biến, phân bổ ô đỗ xe thật, sự cố trừ tồn kho vật tư + SLA, quầy lễ tân quét QR vé khách (`VIVONAPASS.v1.*`) + PIN bưu kiện, và Quỹ Bảo Trì 2% giải ngân 1 lần.
+4. **Kiểm định tự động trước bàn giao:** Toàn bộ 5 luồng thương mại lõi phải vượt qua [five_core_commercial_flows_e2e_test.dart](../test/e2e/five_core_commercial_flows_e2e_test.dart).
+
