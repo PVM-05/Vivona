@@ -27,7 +27,7 @@ void main() {
               onPressed: () => AccountingVoucherDialog.show(
                 ctx,
                 transaction: tx,
-                buildingName: 'Tòa nhà Landmark PKA',
+                buildingName: 'Tòa nhà Landmark Vivona',
               ),
               child: const Text('Xem chứng từ'),
             ),

@@ -19,12 +19,12 @@ void main() {
     final testBuilding = BuildingModel(
       id: 'b-001',
       organizationId: 'org-001',
-      name: 'PKA Landmark 1',
-      code: 'PKAL',
+      name: 'Vivona Landmark 1',
+      code: 'VIVL',
       bankBin: '970418',
       bankName: 'BIDV - Ngân hàng TMCP Đầu tư và Phát triển Việt Nam',
       bankAccountNumber: '9876543210',
-      bankAccountName: 'BQL PKA LANDMARK 1',
+      bankAccountName: 'BQL VIVONA LANDMARK 1',
     );
 
     await tester.pumpWidget(
@@ -54,7 +54,7 @@ void main() {
     // Verify bank info from BuildingModel
     expect(find.textContaining('BIDV'), findsWidgets);
     expect(find.textContaining('9876543210'), findsWidgets);
-    expect(find.textContaining('BQL PKA LANDMARK 1'), findsWidgets);
+    expect(find.textContaining('BQL VIVONA LANDMARK 1'), findsWidgets);
 
     // Verify QrImageView contains valid EMVCo string
     final qrFinder = find.byType(QrImageView);

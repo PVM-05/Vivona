@@ -31,7 +31,7 @@ class FakeResidentLifecycleRepository extends ResidentLifecycleRepository {
   }) async {
     return {
       'success': true,
-      'invite_code': 'PKAA0110X',
+      'invite_code': 'VIVA0110X',
       'apartment_id': apartmentId,
       'target_role': targetRole,
       'expires_at': DateTime.now().add(Duration(hours: expiresHours)).toIso8601String(),
@@ -40,7 +40,7 @@ class FakeResidentLifecycleRepository extends ResidentLifecycleRepository {
 
   @override
   Future<Map<String, dynamic>> acceptInvitation(String inviteCode) async {
-    if (inviteCode == 'PKAA0110X') {
+    if (inviteCode == 'VIVA0110X') {
       return {
         'success': true,
         'message': 'Kích hoạt gia nhập căn hộ thành công!',
@@ -90,7 +90,7 @@ void main() {
       apartmentId: 'apt-1',
       apartmentCode: 'A0110',
       createdBy: 'admin-1',
-      inviteCode: 'PKAA0110X',
+      inviteCode: 'VIVA0110X',
       targetRole: 'member',
       expiresAt: now.add(const Duration(hours: 48)),
       status: 'active',
@@ -117,11 +117,11 @@ void main() {
       );
 
       expect(res['success'], isTrue);
-      expect(res['invite_code'], 'PKAA0110X');
+      expect(res['invite_code'], 'VIVA0110X');
     });
 
     test('acceptInvitation chap nhan ma hop le va tu choi ma sai', () async {
-      final valid = await repo.acceptInvitation('PKAA0110X');
+      final valid = await repo.acceptInvitation('VIVA0110X');
       expect(valid['success'], isTrue);
       expect(valid['apartment_code'], 'A0110');
 

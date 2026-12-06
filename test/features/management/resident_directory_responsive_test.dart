@@ -22,7 +22,7 @@ class FakeAuthNotifier extends StateNotifier<AsyncValue<UserModel?>>
 void main() {
   final testAdmin = UserModel(
     id: 'admin-1',
-    fullName: 'Trưởng BQL PKA',
+    fullName: 'Trưởng BQL Vivona',
     role: 'admin',
   );
 

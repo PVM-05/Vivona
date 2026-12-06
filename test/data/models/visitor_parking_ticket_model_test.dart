@@ -19,7 +19,7 @@ void main() {
         'fee_amount': 40000,
         'payment_status': 'unpaid',
         'payment_method': 'vietqr',
-        'qr_payload': 'PKAPARKING:TKT-202611-0001',
+        'qr_payload': 'VIVONAPARKING:TKT-202611-0001',
         'note': 'Khách căn hộ A0101',
         'created_at': now.toIso8601String(),
       };
@@ -48,7 +48,7 @@ void main() {
         licensePlate: '29V1-999.99',
         vehicleType: 'motorcycle',
         checkInAt: DateTime.now(),
-        qrPayload: 'PKAPARKING:TKT-202611-0002',
+        qrPayload: 'VIVONAPARKING:TKT-202611-0002',
         createdAt: DateTime.now(),
       );
 

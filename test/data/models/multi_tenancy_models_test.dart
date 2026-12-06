@@ -9,11 +9,11 @@ void main() {
     test('OrganizationModel fromJson and toJson', () {
       final json = {
         'id': 'org-1',
-        'name': 'PKA Holdings',
-        'slug': 'pka-corp',
-        'logo_url': 'https://pka.vn/logo.png',
+        'name': 'Vivona Holdings',
+        'slug': 'vivona-corp',
+        'logo_url': 'https://vivona.vn/logo.png',
         'contact_phone': '0901234567',
-        'contact_email': 'info@pka.vn',
+        'contact_email': 'info@vivona.vn',
         'status': 'active',
         'settings': {'feature_amenity': true},
         'created_at': '2026-01-01T00:00:00Z',
@@ -21,15 +21,15 @@ void main() {
 
       final model = OrganizationModel.fromJson(json);
       expect(model.id, 'org-1');
-      expect(model.name, 'PKA Holdings');
-      expect(model.slug, 'pka-corp');
-      expect(model.logoUrl, 'https://pka.vn/logo.png');
+      expect(model.name, 'Vivona Holdings');
+      expect(model.slug, 'vivona-corp');
+      expect(model.logoUrl, 'https://vivona.vn/logo.png');
       expect(model.status, 'active');
       expect(model.settings['feature_amenity'], isTrue);
 
       final outJson = model.toJson();
-      expect(outJson['slug'], 'pka-corp');
-      expect(outJson['name'], 'PKA Holdings');
+      expect(outJson['slug'], 'vivona-corp');
+      expect(outJson['name'], 'Vivona Holdings');
     });
 
     test('BuildingModel fromJson and toJson', () {
@@ -37,7 +37,7 @@ void main() {
         'id': 'building-1',
         'organization_id': 'org-1',
         'name': 'Landmark Tower',
-        'code': 'PKAL',
+        'code': 'VIVL',
         'address': '1 Dai Co Viet',
         'total_floors': 30,
         'total_units': 350,
@@ -49,13 +49,13 @@ void main() {
       expect(model.id, 'building-1');
       expect(model.organizationId, 'org-1');
       expect(model.name, 'Landmark Tower');
-      expect(model.code, 'PKAL');
+      expect(model.code, 'VIVL');
       expect(model.totalFloors, 30);
       expect(model.totalUnits, 350);
       expect(model.isActive, isTrue);
 
       final outJson = model.toJson();
-      expect(outJson['code'], 'PKAL');
+      expect(outJson['code'], 'VIVL');
       expect(outJson['total_units'], 350);
     });
 

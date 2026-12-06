@@ -49,7 +49,7 @@ void main() {
       const req = ProcessBankPaymentWebhookRequestDto(
         gatewayTransactionId: 'sepay-tx-888',
         amount: 1250000.0,
-        content: 'PKA A0110 đóng tiền',
+        content: 'VIVONA A0110 đóng tiền',
         accountNumber: '1903678888',
       );
       final params = req.toRpcParams();
@@ -79,7 +79,7 @@ void main() {
         bankBin: '970418',
         bankName: 'BIDV',
         bankAccountNumber: '1234567890',
-        bankAccountName: 'BAN QUAN LY PKA',
+        bankAccountName: 'BAN QUAN LY VIVONA',
         initialMaintenanceBalance: 1000000000.0,
       );
       final params = req.toRpcParams();

@@ -20,7 +20,7 @@ class FakeAuthNotifier extends StateNotifier<AsyncValue<UserModel?>>
 void main() {
   final testAdmin = UserModel(
     id: 'admin-1',
-    fullName: 'Trưởng BQL PKA',
+    fullName: 'Trưởng BQL Vivona',
     role: 'admin',
   );
 
@@ -35,7 +35,7 @@ void main() {
       note: 'Kế toán trưởng đi công tác đột xuất 2 ngày',
       createdAt: DateTime.now().subtract(const Duration(hours: 2)),
       delegateName: 'Lê Văn Kế Toán Phó',
-      delegatorName: 'Trưởng BQL PKA',
+      delegatorName: 'Trưởng BQL Vivona',
     ),
     RoleDelegationModel(
       id: 'del-2',
@@ -47,7 +47,7 @@ void main() {
       note: 'Ủy quyền trực ca bảo dưỡng máy phát',
       createdAt: DateTime.now().subtract(const Duration(days: 6)),
       delegateName: 'Trần Văn Kỹ Thuật Viên',
-      delegatorName: 'Trưởng BQL PKA',
+      delegatorName: 'Trưởng BQL Vivona',
     ),
   ];
 

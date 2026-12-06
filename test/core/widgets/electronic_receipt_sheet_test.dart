@@ -40,8 +40,8 @@ void main() {
       final testBuilding = BuildingModel(
         id: 'b-001',
         organizationId: 'org-001',
-        name: 'PKA Landmark 1',
-        code: 'PKAL',
+        name: 'Vivona Landmark 1',
+        code: 'VIVL',
       );
 
       await tester.pumpWidget(

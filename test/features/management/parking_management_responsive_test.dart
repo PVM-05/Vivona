@@ -92,7 +92,7 @@ void main() {
         status: 'in_parking',
         feeAmount: 5000,
         note: 'Khách thăm cư dân căn hộ A0101 tháp A',
-        qrPayload: 'PKAPARKING:TKT-202611-0001:29V1-123.45',
+        qrPayload: 'VIVONAPARKING:TKT-202611-0001:29V1-123.45',
         createdAt: DateTime(2026, 11, 9, 8, 30),
       ),
       VisitorParkingTicketModel(
@@ -103,8 +103,8 @@ void main() {
         checkInAt: DateTime(2026, 11, 9, 9, 15),
         status: 'in_parking',
         feeAmount: 25000,
-        note: 'Khách đối tác công ty PKA Tech',
-        qrPayload: 'PKAPARKING:TKT-202611-0002:30E-888.99',
+        note: 'Khách đối tác công ty Vivona Tech',
+        qrPayload: 'VIVONAPARKING:TKT-202611-0002:30E-888.99',
         createdAt: DateTime(2026, 11, 9, 9, 15),
       ),
     ];

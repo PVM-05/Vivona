@@ -23,19 +23,19 @@ void main() {
       final testBuilding = BuildingModel(
         id: 'bld-sepay-01',
         organizationId: 'org-001',
-        name: 'Tòa Nhà PKA Central',
-        code: 'PKAC',
+        name: 'Tòa Nhà Vivona Central',
+        code: 'VIVC',
         bankBin: '970422',
         bankName: 'MBBank',
         bankAccountNumber: '0988776655',
-        bankAccountName: 'BQL TOA NHA PKA CENTRAL',
+        bankAccountName: 'BQL TOA NHA VIVONA CENTRAL',
       );
 
       final sepayConfig = BuildingPaymentConfigModel(
         id: 'cfg-01',
         buildingId: 'bld-sepay-01',
         bankAccountNumber: '0988776655',
-        bankAccountName: 'BQL TOA NHA PKA CENTRAL',
+        bankAccountName: 'BQL TOA NHA VIVONA CENTRAL',
         bankName: 'MBBank',
         bankBin: '970422',
         isActive: true,
@@ -103,12 +103,12 @@ void main() {
       final testBuilding = BuildingModel(
         id: 'bld-sepay-01',
         organizationId: 'org-001',
-        name: 'Tòa Nhà PKA Central',
-        code: 'PKAC',
+        name: 'Tòa Nhà Vivona Central',
+        code: 'VIVC',
         bankBin: '970422',
         bankName: 'MBBank',
         bankAccountNumber: '0988776655',
-        bankAccountName: 'BQL TOA NHA PKA CENTRAL',
+        bankAccountName: 'BQL TOA NHA VIVONA CENTRAL',
       );
 
       final unpaidInvoice = InvoiceModel(

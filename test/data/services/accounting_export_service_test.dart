@@ -50,7 +50,7 @@ void main() {
       final service = AccountingExportService();
       final bytes = service.generateExcelBytes(
         invoices: sampleInvoices,
-        buildingName: 'PKA Landmark 1',
+        buildingName: 'Vivona Landmark 1',
         period: '10/2026',
       );
 

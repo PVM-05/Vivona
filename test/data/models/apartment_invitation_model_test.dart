@@ -12,7 +12,7 @@ void main() {
       'apartment_id': 'apt-01',
       'apartment_code': 'A0110',
       'created_by': 'admin-01',
-      'invite_code': 'PKAA0110X',
+      'invite_code': 'VIVA0110X',
       'target_role': 'member',
       'max_uses': 1,
       'used_count': 0,
@@ -27,7 +27,7 @@ void main() {
       expect(model.id, 'invite-01');
       expect(model.apartmentId, 'apt-01');
       expect(model.apartmentCode, 'A0110');
-      expect(model.inviteCode, 'PKAA0110X');
+      expect(model.inviteCode, 'VIVA0110X');
       expect(model.targetRole, 'member');
       expect(model.maxUses, 1);
       expect(model.usedCount, 0);
@@ -36,7 +36,7 @@ void main() {
       expect(model.isExpired, isFalse);
       expect(model.displayTargetRole, 'Thành viên ở cùng');
       expect(model.displayStatus, 'Còn hiệu lực');
-      expect(model.shareableUrl, 'https://vivona.vn/invite?code=PKAA0110X');
+      expect(model.shareableUrl, 'https://vivona.vn/invite?code=VIVA0110X');
     });
 
     test('isUsable and isExpired handle expired or exhausted invites', () {

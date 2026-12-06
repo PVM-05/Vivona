@@ -12,7 +12,7 @@ void main() {
         'invoice_id': 'inv-uuid-001',
         'period': '2026-10',
         'apartment_code': 'A0110',
-        'building_name': 'Tòa Landmark PKA',
+        'building_name': 'Tòa Landmark Vivona',
         'building_code': 'LANDMARK-A',
         'total_amount': 1250000,
         'formatted_amount': '1.250.000 đ',
@@ -21,7 +21,7 @@ void main() {
         'issued_date': '2026-10-25T00:00:00.000Z',
         'paid_date': '2026-10-28T14:30:00.000Z',
         'payment_method': 'Chuyển khoản VietQR',
-        'issuer': 'Ban Quản Lý Tòa Nhà Landmark PKA',
+        'issuer': 'Ban Quản Lý Tòa Nhà Landmark Vivona',
         'message': 'Chứng từ hợp lệ và có nguồn gốc chính thức từ hệ thống Vivona',
       };
 
@@ -33,7 +33,7 @@ void main() {
       expect(model.invoiceId, equals('inv-uuid-001'));
       expect(model.period, equals('2026-10'));
       expect(model.apartmentCode, equals('A0110'));
-      expect(model.buildingName, equals('Tòa Landmark PKA'));
+      expect(model.buildingName, equals('Tòa Landmark Vivona'));
       expect(model.buildingCode, equals('LANDMARK-A'));
       expect(model.totalAmount, equals(1250000));
       expect(model.formattedAmount, equals('1.250.000 đ'));
@@ -42,7 +42,7 @@ void main() {
       expect(model.issuedDate, equals(DateTime.parse('2026-10-25T00:00:00.000Z')));
       expect(model.paidDate, equals(DateTime.parse('2026-10-28T14:30:00.000Z')));
       expect(model.paymentMethod, equals('Chuyển khoản VietQR'));
-      expect(model.issuer, equals('Ban Quản Lý Tòa Nhà Landmark PKA'));
+      expect(model.issuer, equals('Ban Quản Lý Tòa Nhà Landmark Vivona'));
       expect(model.message, equals('Chứng từ hợp lệ và có nguồn gốc chính thức từ hệ thống Vivona'));
     });
 
@@ -61,7 +61,7 @@ void main() {
         'status': 'unpaid',
         'apartment_code': 'B0205',
         'building_name': 'Tòa Tháp B',
-        'organization_name': 'Công ty Quản lý PKA',
+        'organization_name': 'Công ty Quản lý Vivona',
         'issuer': 'Tòa Tháp B',
         'message': 'Chứng từ hợp lệ và có nguồn gốc chính thức từ hệ thống Vivona',
       };
@@ -112,7 +112,7 @@ void main() {
         issuedDate: DateTime.parse('2026-10-01T00:00:00.000Z'),
         paidDate: DateTime.parse('2026-10-05T12:00:00.000Z'),
         paymentMethod: 'Chuyển khoản VietQR',
-        issuer: 'Ban Quản Lý PKA',
+        issuer: 'Ban Quản Lý Vivona',
         message: 'Chứng từ hợp lệ',
       );
 

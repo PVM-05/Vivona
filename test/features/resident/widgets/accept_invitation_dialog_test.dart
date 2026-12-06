@@ -8,7 +8,7 @@ import 'package:vivona/features/resident/widgets/accept_invitation_dialog.dart';
 class FakeAcceptRepo extends ResidentLifecycleRepository {
   @override
   Future<Map<String, dynamic>> acceptInvitation(String inviteCode) async {
-    if (inviteCode == 'PKAA0110X') {
+    if (inviteCode == 'VIVA0110X') {
       return {
         'success': true,
         'message': 'Kích hoạt gia nhập căn hộ thành công!',
@@ -46,7 +46,7 @@ void main() {
 
     // Nhap ma hop le
     final input = find.byType(TextField);
-    await tester.enterText(input, 'PKAA0110X');
+    await tester.enterText(input, 'VIVA0110X');
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Kích hoạt vào căn hộ'));

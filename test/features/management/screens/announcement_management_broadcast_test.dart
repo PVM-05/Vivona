@@ -45,8 +45,8 @@ void main() {
           (ref) async => BuildingModel(
             id: 'b1',
             organizationId: 'org1',
-            name: 'Tòa Nhà PKA',
-            code: 'PKA',
+            name: 'Tòa Nhà Vivona',
+            code: 'Vivona',
           ),
         ),
       ],

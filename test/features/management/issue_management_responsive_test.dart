@@ -25,7 +25,7 @@ void main() {
 
   final mockAdmin = UserModel(
     id: 'usr-admin-1',
-    fullName: 'Trưởng BQL PKA',
+    fullName: 'Trưởng BQL Vivona',
     role: 'admin',
   );
 

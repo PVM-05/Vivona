@@ -71,7 +71,7 @@ class _FrontDeskWorkstationScreenState
     String code = trimmed;
     String? qrPayload;
 
-    if (trimmed.startsWith('VIVONAPASS') || trimmed.startsWith('PKAPASS')) {
+    if (trimmed.startsWith('VIVONAPASS')) {
       final parseResult = VisitorPassTokenService.verifyAndParseQrPayload(
         trimmed,
       );
@@ -249,7 +249,6 @@ class _FrontDeskWorkstationScreenState
                     if (query.isEmpty) return;
                     final qUpper = query.toUpperCase();
                     if (qUpper.startsWith('VIVONAPASS') ||
-                        qUpper.startsWith('PKAPASS') ||
                         qUpper.startsWith('VP-')) {
                       await _processVisitorCode(query);
                       return;

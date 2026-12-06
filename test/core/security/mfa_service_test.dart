@@ -11,7 +11,7 @@ void main() {
         enrollHandler: () async => const MfaEnrollData(
           factorId: 'factor-123',
           secret: 'JBSWY3DPEHPK3PXP',
-          qrCodeUri: 'otpauth://totp/Vivona:admin@pka.vn?secret=JBSWY3DPEHPK3PXP',
+          qrCodeUri: 'otpauth://totp/Vivona:admin@vivona.vn?secret=JBSWY3DPEHPK3PXP',
         ),
         verifyHandler: (factorId, code) async => code == '123456',
         unenrollHandler: (factorId) async {},

@@ -322,7 +322,7 @@ class FakeParkingWorkflowRepository extends ParkingRepository {
       status: 'in_parking',
       hourlyRate: vehicleType == 'car' ? 25000 : 5000,
       feeAmount: vehicleType == 'car' ? 25000 : 5000,
-      qrPayload: 'PKAPARKING:TKT-202611-0001:$licensePlate',
+      qrPayload: 'VIVONAPARKING:TKT-202611-0001:$licensePlate',
       createdAt: now,
     );
     _tickets.insert(0, ticket);
@@ -403,7 +403,7 @@ class FakeFrontDeskWorkflowRepository extends FrontDeskRepository {
       visitorName: visitorName,
       expectedArrival: expectedArrival,
       purpose: purpose,
-      qrPayload: 'PKAPASS.v1.VP-202611-00001',
+      qrPayload: 'VIVONAPASS.v1.VP-202611-00001',
       status: 'pending',
       createdAt: DateTime.now(),
     );

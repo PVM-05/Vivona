@@ -32,7 +32,7 @@ void main() {
       createdAt: DateTime(2026, 10, 25, 9, 30),
       apartment: apartment,
       paymentCode: 'INV202610A0110',
-      einvoiceLookupCode: 'PKAINV98765432',
+      einvoiceLookupCode: 'VIVINV98765432',
     );
 
     samplePaidInvoice = InvoiceModel(
@@ -48,7 +48,7 @@ void main() {
       paymentMethod: 'VietQR Napas 247',
       transactionCode: 'TXN202610281425',
       receiptNumber: 'PT-202610-81425',
-      einvoiceLookupCode: 'PKAINV98765432',
+      einvoiceLookupCode: 'VIVINV98765432',
       apartment: apartment,
       paymentCode: 'INV202610A0110',
     );

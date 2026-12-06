@@ -35,7 +35,7 @@ void main() {
         id: 'b-test-99',
         organizationId: 'org-1',
         name: 'Park 2 Tower',
-        code: 'PKAP2',
+        code: 'VIVP2',
       );
 
       final container = ProviderContainer(
@@ -48,7 +48,7 @@ void main() {
 
       final active = await container.read(activeBuildingProvider.future);
       expect(active?.name, 'Park 2 Tower');
-      expect(active?.code, 'PKAP2');
+      expect(active?.code, 'VIVP2');
     });
   });
 }

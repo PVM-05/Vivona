@@ -29,7 +29,7 @@ void main() {
     paymentMethod: 'VietQR Napas 247',
     transactionCode: 'TXN-PAID-01',
     receiptNumber: 'PT-202611-001',
-    einvoiceLookupCode: 'PKAINV12345678',
+    einvoiceLookupCode: 'VIVINV12345678',
     apartment: apt,
   );
 

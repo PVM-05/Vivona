@@ -8,7 +8,7 @@ void main() {
         bankBin: '970418', // BIDV
         bankAccount: '1234567890',
         amount: 1500000,
-        memo: 'PKA A0110 T10',
+        memo: 'VIVONA A0110 T10',
       );
 
       // Verify basic EMVCo format
@@ -20,7 +20,7 @@ void main() {
       expect(qrString, contains('5303704'), reason: 'Currency VND');
       expect(qrString, contains('54071500000'), reason: 'Amount 1,500,000');
       expect(qrString, contains('5802VN'), reason: 'Country code VN');
-      expect(qrString, contains('PKA A0110 T10'), reason: 'Memo content');
+      expect(qrString, contains('VIVONA A0110 T10'), reason: 'Memo content');
       expect(qrString, contains('6304'), reason: 'CRC tag');
 
       // CRC must be 4 hex digits at the end
@@ -33,13 +33,13 @@ void main() {
         bankBin: '970418',
         bankAccount: '1234567890',
         amount: 250000,
-        memo: 'PKA A0110',
-        accountName: 'BQL PKA LANDMARK',
+        memo: 'VIVONA A0110',
+        accountName: 'BQL VIVONA LANDMARK',
       );
 
       expect(url, contains('img.vietqr.io/image/970418-1234567890-compact2.png'));
       expect(url, contains('amount=250000'));
-      expect(url, contains('addInfo=PKA%20A0110'));
+      expect(url, contains('addInfo=VIVONA%20A0110'));
     });
   });
 }

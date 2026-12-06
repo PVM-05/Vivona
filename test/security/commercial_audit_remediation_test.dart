@@ -90,8 +90,8 @@ void main() {
       expect(slashResult.totalAmount, 600000);
     });
 
-    test('[P1-H6] VisitorPassTokenService chặn hạ cấp không chữ ký PKAPASS: theo mặc định', () {
-      final res = VisitorPassTokenService.verifyAndParseQrPayload('PKAPASS:VP-202611-00001:deadbeef');
+    test('[P1-H6] VisitorPassTokenService chặn hạ cấp không chữ ký VIVONAPASS: theo mặc định', () {
+      final res = VisitorPassTokenService.verifyAndParseQrPayload('VIVONAPASS:VP-202611-00001:deadbeef');
       expect(res.isValid, isFalse);
     });
   });

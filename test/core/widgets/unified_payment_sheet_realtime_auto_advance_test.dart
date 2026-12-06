@@ -20,12 +20,12 @@ void main() {
     final testBuilding = BuildingModel(
       id: 'b-001',
       organizationId: 'org-001',
-      name: 'PKA Landmark 1',
-      code: 'PKAL',
+      name: 'Vivona Landmark 1',
+      code: 'VIVL',
       bankBin: '970418',
       bankName: 'BIDV',
       bankAccountNumber: '9876543210',
-      bankAccountName: 'BQL PKA LANDMARK 1',
+      bankAccountName: 'BQL VIVONA LANDMARK 1',
     );
 
     final unpaidInvoice = InvoiceModel(

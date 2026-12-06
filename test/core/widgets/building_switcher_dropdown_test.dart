@@ -12,8 +12,8 @@ void main() {
         BuildingModel(
           id: 'b-1',
           organizationId: 'org-1',
-          name: 'Tòa Landmark PKA',
-          code: 'PKAL',
+          name: 'Tòa Landmark Vivona',
+          code: 'VIVL',
         ),
       ];
 
@@ -35,7 +35,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Tòa Landmark PKA'), findsOneWidget);
+      expect(find.text('Tòa Landmark Vivona'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
     });
 
@@ -44,14 +44,14 @@ void main() {
         BuildingModel(
           id: 'b-1',
           organizationId: 'org-1',
-          name: 'Tòa Landmark PKA',
-          code: 'PKAL',
+          name: 'Tòa Landmark Vivona',
+          code: 'VIVL',
         ),
         BuildingModel(
           id: 'b-2',
           organizationId: 'org-1',
           name: 'Tòa Park 2',
-          code: 'PKAP2',
+          code: 'VIVP2',
         ),
       ];
 
@@ -73,11 +73,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Tòa Landmark PKA'), findsOneWidget);
+      expect(find.text('Tòa Landmark Vivona'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_drop_down), findsOneWidget);
 
       // Nhấn mở menu chọn tòa nhà
-      await tester.tap(find.text('Tòa Landmark PKA'));
+      await tester.tap(find.text('Tòa Landmark Vivona'));
       await tester.pumpAndSettle();
 
       expect(find.text('Tòa Park 2'), findsOneWidget);

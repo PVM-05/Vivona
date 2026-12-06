@@ -77,7 +77,7 @@ void main() {
               bankBin: '970418',
               bankName: 'BIDV',
               bankAccountNumber: '1234567890',
-              bankAccountName: 'BQL PKA LANDMARK',
+              bankAccountName: 'BQL VIVONA LANDMARK',
             ),
           )),
           residentInvoiceDetailProvider('inv-test-1').overrideWith(

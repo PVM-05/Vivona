@@ -216,7 +216,7 @@ void main() {
     final tokenField = find.byKey(const Key('qr_token_input_field'));
     expect(tokenField, findsOneWidget);
     await tester.enterText(
-        tokenField, 'PKA-TICKET:TK-BBQ-987654321:A0110:16:00 - 18:00');
+        tokenField, 'VIVONA-TICKET:TK-BBQ-987654321:A0110:16:00 - 18:00');
     await tester.pumpAndSettle();
 
     // Bấm nút "Xác nhận vào cửa"

@@ -57,8 +57,7 @@ class VisitorPassTokenService {
   VisitorPassTokenService._();
 
   static const String _tokenPrefix = 'VIVONAPASS.v1.';
-  static const String _legacyV1Prefix = 'PKAPASS.v1.';
-  static const String _legacyPrefix = 'PKAPASS:';
+  static const String _legacyPrefix = 'VIVONAPASS:';
   static const String _envPepper = String.fromEnvironment('VISITOR_PASS_SECRET');
   static const String _fallbackPepper = 'Vivona@SecurityPassSignaturePepper#2026';
 
@@ -86,7 +85,7 @@ class VisitorPassTokenService {
   }
 
   /// Xác thực và trích xuất dữ liệu từ mã QR đã quét.
-  /// Mặc định từ chối định dạng cũ không có chữ ký (`PKAPASS:`) để chống hạ cấp bảo mật (downgrade bypass).
+  /// Mặc định từ chối định dạng cũ không có chữ ký (`VIVONAPASS:`) để chống hạ cấp bảo mật (downgrade bypass).
   static VisitorPassTokenResult verifyAndParseQrPayload(
     String qrPayload, {
     DateTime? now,
@@ -114,16 +113,12 @@ class VisitorPassTokenService {
       return VisitorPassTokenResult.invalid('Mã vé legacy không hợp lệ');
     }
 
-    // 2. Kiểm tra định dạng V1 Token: VIVONAPASS.v1.<passCode>.<issuedAt>.<expiresAt>.<nonce>.<sig> (hoặc legacy PKAPASS.v1.)
-    final bool isV1 = trimmed.startsWith(_tokenPrefix);
-    final bool isLegacyV1 = !isV1 && trimmed.startsWith(_legacyV1Prefix);
-
-    if (!isV1 && !isLegacyV1) {
+    // 2. Kiểm tra định dạng V1 Token: VIVONAPASS.v1.<passCode>.<issuedAt>.<expiresAt>.<nonce>.<sig>
+    if (!trimmed.startsWith(_tokenPrefix)) {
       return VisitorPassTokenResult.invalid('Mã QR không đúng định dạng vé khách của tòa nhà');
     }
 
-    final prefixLength = isV1 ? _tokenPrefix.length : _legacyV1Prefix.length;
-    final payloadWithoutPrefix = trimmed.substring(prefixLength);
+    final payloadWithoutPrefix = trimmed.substring(_tokenPrefix.length);
     final parts = payloadWithoutPrefix.split('.');
 
     if (parts.length != 5) {

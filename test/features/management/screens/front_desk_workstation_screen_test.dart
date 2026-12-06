@@ -41,7 +41,7 @@ void main() {
       visitorCount: 2,
       expectedArrival: now.add(const Duration(hours: 1)),
       purpose: 'visit',
-      qrPayload: 'PKAPASS:VP-202611-00001:hash',
+      qrPayload: 'VIVONAPASS:VP-202611-00001:hash',
       status: 'pending',
       note: 'Ghé chơi chúc mừng tân gia',
       createdAt: now.subtract(const Duration(hours: 2)),

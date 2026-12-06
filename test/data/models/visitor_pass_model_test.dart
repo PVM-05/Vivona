@@ -18,7 +18,7 @@ void main() {
       'expected_arrival': now.toIso8601String(),
       'expected_departure': now.add(const Duration(hours: 3)).toIso8601String(),
       'purpose': 'visit',
-      'qr_payload': 'PKAPASS:VP-202611-00001:abcd1234',
+      'qr_payload': 'VIVONAPASS:VP-202611-00001:abcd1234',
       'status': 'pending',
       'note': 'Bạn học đại học đến chơi',
       'created_at': now.subtract(const Duration(hours: 1)).toIso8601String(),

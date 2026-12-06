@@ -101,7 +101,7 @@ void main() {
       checkInAt: DateTime.now().subtract(const Duration(minutes: 30)),
       status: 'in_parking',
       feeAmount: 5000,
-      qrPayload: 'PKAPARKING:TKT-202611-0001:29V1-123.45',
+      qrPayload: 'VIVONAPARKING:TKT-202611-0001:29V1-123.45',
       createdAt: DateTime.now(),
     ),
   ];

@@ -35,7 +35,7 @@ class FakeVehicleRepository implements VehicleRepository {
 void main() {
   final testAdmin = UserModel(
     id: 'admin_test_1',
-    fullName: 'Quản trị viên PKA',
+    fullName: 'Quản trị viên Vivona',
     role: 'management',
     phone: '0901234567',
   );

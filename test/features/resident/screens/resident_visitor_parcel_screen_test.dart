@@ -28,7 +28,7 @@ void main() {
         hostUserId: 'user-01',
         visitorName: 'Nguyễn Văn Nam',
         expectedArrival: DateTime.now().add(const Duration(hours: 2)),
-        qrPayload: 'PKAPASS:VP-202611-00001:123456',
+        qrPayload: 'VIVONAPASS:VP-202611-00001:123456',
         createdAt: DateTime.now(),
       ),
     ];

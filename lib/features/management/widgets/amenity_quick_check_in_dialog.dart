@@ -64,8 +64,7 @@ void showAmenityQuickCheckInDialog({
           onPressed: () async {
             String token = codeController.text.trim();
             if (token.isEmpty) return;
-            final bool hasTicketPrefix =
-                token.startsWith('VIVONA-TICKET:') || token.startsWith('PKA-TICKET:');
+            final bool hasTicketPrefix = token.startsWith('VIVONA-TICKET:');
             if (hasTicketPrefix) {
               final parts = token.split(':');
               if (parts.length >= 2) {

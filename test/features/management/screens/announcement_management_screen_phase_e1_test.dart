@@ -24,8 +24,8 @@ void main() {
     final sampleBuilding = BuildingModel(
       id: 'bld-test-1',
       organizationId: 'org-1',
-      name: 'PKA Tower 1',
-      code: 'PKAT1',
+      name: 'Vivona Tower 1',
+      code: 'VIVT1',
     );
 
     testWidgets('Hiển thị nút Quét nhắc nợ hóa đơn trên AppBar và danh sách thông báo', (tester) async {

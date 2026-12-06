@@ -27,7 +27,7 @@ void main() {
       expect(ticket.vehicleType, equals('motorcycle'));
       expect(ticket.isMotorcycle, isTrue);
       expect(ticket.status, equals('in_parking'));
-      expect(ticket.qrPayload, contains('PKAPARKING:'));
+      expect(ticket.qrPayload, contains('VIVONAPARKING:'));
       expect(ticket.qrPayload, contains('29V1-987.65'));
 
       // 1.2 Kiểm tra danh sách xe đang gửi

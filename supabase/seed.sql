@@ -1,5 +1,5 @@
 -- ==============================================================================
--- PKA-HOME: DỮ LIỆU MẪU MÔI TRƯỜNG DEV / TEST / DEMO (SEED.SQL)
+-- VIVONA: DỮ LIỆU MẪU MÔI TRƯỜNG DEV / TEST / DEMO (SEED.SQL)
 -- Tách biệt hoàn toàn khỏi Migration CSDL Production
 -- Sử dụng: supabase db reset --with-seed HOẶC chạy thủ công khi cần demo
 -- ==============================================================================
@@ -8,9 +8,9 @@
 INSERT INTO public.organizations (id, name, tax_code, email, phone)
 VALUES (
     '00000000-0000-0000-0000-000000000001',
-    'Tập đoàn Quản lý Bất động sản PKA Holdings',
+    'Tập đoàn Quản lý Bất động sản Vivona Holdings',
     '0101234567',
-    'contact@pkaholdings.vn',
+    'contact@vivona.vn',
     '02438889999'
 ) ON CONFLICT (id) DO NOTHING;
 
@@ -26,12 +26,12 @@ INSERT INTO public.buildings (
 ) VALUES (
     '00000000-0000-0000-0000-000000000002',
     '00000000-0000-0000-0000-000000000001',
-    'Chung cư Cao cấp PKA Landmark Tower',
+    'Chung cư Cao cấp Vivona Landmark Tower',
     'Số 1 Đại Cồ Việt, Phường Bách Khoa, Quận Hai Bà Trưng, Hà Nội',
     '970418',
     'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)',
     '1234567890',
-    'BQL TOA NHA LANDMARK PKA'
+    'BQL TOA NHA VIVONA LANDMARK'
 ) ON CONFLICT (id) DO UPDATE SET
     bank_bin = EXCLUDED.bank_bin,
     bank_name = EXCLUDED.bank_name,

@@ -112,7 +112,7 @@ void main() {
 
               bankAccountNumber: '1234567890',
 
-              bankAccountName: 'BQL PKA LANDMARK',
+              bankAccountName: 'BQL VIVONA LANDMARK',
 
             ),
 
@@ -320,7 +320,7 @@ void main() {
 
               bankAccountNumber: '1234567890',
 
-              bankAccountName: 'BQL PKA LANDMARK',
+              bankAccountName: 'BQL VIVONA LANDMARK',
 
             ),
 

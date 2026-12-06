@@ -43,7 +43,7 @@ void main() {
           invoiceId: 'inv-01',
           period: '10/2026',
           apartmentCode: 'A0110',
-          buildingName: 'Tòa Landmark PKA',
+          buildingName: 'Tòa Landmark Vivona',
           totalAmount: 2500000,
           formattedAmount: '2.500.000 ₫',
           status: 'paid',

@@ -87,8 +87,8 @@ void main() {
       final jsonApt = {
         'id': 'b-apt-01',
         'organization_id': 'org-01',
-        'name': 'PKA Landmark',
-        'code': 'PKAL',
+        'name': 'Vivona Landmark',
+        'code': 'VIVL',
       };
       final buildingApt = BuildingModel.fromJson(jsonApt);
       expect(buildingApt.propertyType, 'apartment');

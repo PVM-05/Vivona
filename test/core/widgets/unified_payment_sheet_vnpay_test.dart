@@ -15,12 +15,12 @@ void main() {
     final testBuilding = BuildingModel(
       id: 'bld-vnpay-01',
       organizationId: 'org-001',
-      name: 'Tòa Nhà PKA Sunrise',
-      code: 'PKAS',
+      name: 'Tòa Nhà Vivona Sunrise',
+      code: 'VIVS',
       bankBin: '970422',
       bankName: 'MBBank',
       bankAccountNumber: '0988776655',
-      bankAccountName: 'BQL TOA NHA PKA SUNRISE',
+      bankAccountName: 'BQL TOA NHA VIVONA SUNRISE',
     );
 
     final unpaidInvoice = InvoiceModel(
@@ -46,11 +46,11 @@ void main() {
         id: 'cfg-vnpay-01',
         buildingId: 'bld-vnpay-01',
         bankAccountNumber: '0988776655',
-        bankAccountName: 'BQL TOA NHA PKA SUNRISE',
+        bankAccountName: 'BQL TOA NHA VIVONA SUNRISE',
         bankName: 'MBBank',
         bankBin: '970422',
         isActive: true,
-        vnpayTmnCode: 'PKASUNRISE01',
+        vnpayTmnCode: 'VIVSUNRISE01',
         vnpayIsActive: true,
       );
 
@@ -106,7 +106,7 @@ void main() {
         id: 'cfg-vnpay-02',
         buildingId: 'bld-vnpay-01',
         bankAccountNumber: '0988776655',
-        bankAccountName: 'BQL TOA NHA PKA SUNRISE',
+        bankAccountName: 'BQL TOA NHA VIVONA SUNRISE',
         bankName: 'MBBank',
         bankBin: '970422',
         isActive: true,
@@ -163,11 +163,11 @@ void main() {
         id: 'cfg-vnpay-01',
         buildingId: 'bld-vnpay-01',
         bankAccountNumber: '0988776655',
-        bankAccountName: 'BQL TOA NHA PKA SUNRISE',
+        bankAccountName: 'BQL TOA NHA VIVONA SUNRISE',
         bankName: 'MBBank',
         bankBin: '970422',
         isActive: true,
-        vnpayTmnCode: 'PKASUNRISE01',
+        vnpayTmnCode: 'VIVSUNRISE01',
         vnpayIsActive: true,
       );
 

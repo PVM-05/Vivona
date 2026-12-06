@@ -3,7 +3,7 @@ import 'package:vivona/core/security/visitor_pass_token_service.dart';
 
 void main() {
   group('VisitorPassTokenService', () {
-    const testSecret = 'test-secret-salt-pka-landmark-2026';
+    const testSecret = 'test-secret-salt-vivona-landmark-2026';
     final now = DateTime(2026, 11, 5, 14, 0, 0);
     final expiresAt = now.add(const Duration(hours: 12));
 
@@ -75,8 +75,8 @@ void main() {
       expect(result.errorMessage?.toLowerCase(), contains('chữ ký'));
     });
 
-    test('từ chối mặc định mã vé legacy không chữ ký PKAPASS: và chỉ chấp nhận khi bật allowLegacyUnsigned', () {
-      const legacyPayload = 'PKAPASS:VP-202611-00005:a1b2c3d4';
+    test('từ chối mặc định mã vé legacy không chữ ký VIVONAPASS: và chỉ chấp nhận khi bật allowLegacyUnsigned', () {
+      const legacyPayload = 'VIVONAPASS:VP-202611-00005:a1b2c3d4';
 
       final blockedResult = VisitorPassTokenService.verifyAndParseQrPayload(
         legacyPayload,
@@ -99,25 +99,24 @@ void main() {
       expect(optInResult.errorMessage, isNull);
     });
 
-    test('nhận diện và xác thực hợp lệ với định dạng legacy PKAPASS.v1.', () {
+    test('từ chối tiền tố token không hợp lệ (OTHERPASS.v1.)', () {
       final token = VisitorPassTokenService.generateSignedQrPayload(
         passCode: 'VP-202611-00006',
         issuedAt: now,
         expiresAt: expiresAt,
-        nonce: 'nonce-legacy-1',
+        nonce: 'nonce-invalid-prefix-1',
         secretKey: testSecret,
       );
-      final legacyToken = token.replaceFirst('VIVONAPASS.v1.', 'PKAPASS.v1.');
+      final invalidPrefixToken = token.replaceFirst('VIVONAPASS.v1.', 'OTHERPASS.v1.');
 
       final result = VisitorPassTokenService.verifyAndParseQrPayload(
-        legacyToken,
+        invalidPrefixToken,
         now: now,
         secretKey: testSecret,
       );
 
-      expect(result.isValid, isTrue);
-      expect(result.passCode, 'VP-202611-00006');
-      expect(result.errorMessage, isNull);
+      expect(result.isValid, isFalse);
+      expect(result.errorMessage, isNotNull);
     });
 
     test('từ chối chuỗi QR rác không hợp lệ', () {
