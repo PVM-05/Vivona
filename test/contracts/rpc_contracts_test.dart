@@ -206,6 +206,7 @@ void main() {
         bookingDate: '2026-11-15',
       );
       expect(req.toRpcParams()['p_amenity_id'], 'amenity-gym');
+      expect(req.toRpcParams()['p_date'], '2026-11-15');
 
       final item = SlotAvailabilityItemDto.fromRpc({
         'time_slot': '06:00 - 08:00',

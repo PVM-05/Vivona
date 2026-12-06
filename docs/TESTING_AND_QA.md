@@ -6,7 +6,7 @@
 
 ## Chương 1: Kiến Trúc Bộ Kiểm Thử Tự Động (Test Pyramid)
 
-Hệ thống sở hữu bộ kiểm thử tự động toàn diện với **400+ tệp kiểm thử** và hơn **1.325+ trường hợp kiểm thử (test cases)** đạt tỷ lệ **100% Pass**:
+Hệ thống sở hữu bộ kiểm thử tự động toàn diện với **400+ tệp kiểm thử** và hơn **1.380+ trường hợp kiểm thử (test cases)** đạt tỷ lệ **100% Pass**:
 
 ```text
                / \
@@ -113,7 +113,10 @@ flowchart TD
 ```
 
 ### Tiêu Chuẩn Nghiệm Thu Đóng Gói Bản Phát Hành (Release Exit Criteria):
-1. **Linter & Static Analysis:** `dart analyze lib test` đạt chuẩn `0 errors, 0 warnings, 0 infos`.
-2. **Tỷ lệ vượt qua kiểm thử tự động:** `100%` trên toàn bộ **400+ tệp kiểm thử** (Zero Regression).
+1. **Linter & Static Analysis:** `dart analyze --fatal-infos` đạt chuẩn `0 errors, 0 warnings, 0 infos`.
+2. **Tỷ lệ vượt qua kiểm thử tự động:** `100%` trên toàn bộ **400+ tệp kiểm thử** (Zero Regression), bao gồm:
+   - **Cổng Đối Chiếu Hợp Đồng RPC (`test/contracts/rpc_schema_live_alignment_test.dart`):** Tự động quét mọi `.rpc()` trong `lib/` đối chiếu 1–1 với tham số hàm SQL mới nhất trong `supabase/migrations/`.
+   - **Bộ E2E 5 Luồng Thương Mại BQL ↔ Cư Dân (`test/e2e/five_core_commercial_flows_e2e_test.dart`):** Kiểm thử xuyên suốt luồng Tài chính/VietQR, Thông báo Block/Tầng, Sự cố AI Triage/Đánh giá, Bàn giao PDF, và Vé khách/Bãi xe/Offline Sync.
+   - **Kiểm Thử SQL/RLS Runtime Thực Tế (`supabase/tests/rls_and_rpc_runtime_smoke.sql`):** Chạy trên Staging (`BEGIN; ... ROLLBACK;`) dưới vai trò `authenticated` (`aal2`) và `anon` trước khi đẩy Production (xem [STAGING_SETUP_GUIDE.md](./STAGING_SETUP_GUIDE.md)).
 3. **Bảo vệ mã định danh tài chính:** 100% hóa đơn bắt buộc mang mã thanh toán cấp phát từ CSDL máy chủ (`payment_code`), không có ngoại lệ client-generated.
 4. **Không rò rỉ dữ liệu cá nhân:** Số căn cước công dân và mật khẩu được mã hóa băm một chiều; số điện thoại được che mờ (masking) theo chuẩn Luật Bảo vệ dữ liệu cá nhân 2026.

@@ -168,7 +168,7 @@ class GetSlotAvailabilityRequestDto {
   Map<String, dynamic> toRpcParams() {
     return {
       'p_amenity_id': amenityId,
-      'p_booking_date': bookingDate,
+      'p_date': bookingDate,
     };
   }
 }

@@ -32,6 +32,12 @@ Agent chủ động áp dụng đúng các kỹ năng cốt lõi hiện có tron
 - **`flutter-*` / `dart-*` cốt lõi**: Responsive layout, xử lý lỗi layout, unit/widget test và phân tích tĩnh.
 - **`graphify` / `caveman`**: Tra cứu cấu trúc dự án qua đồ thị tri thức và giao tiếp súc tích để tối ưu token.
 
+**E. Quy Trình 4 Cổng Bắt Buộc Cho Module & Migration Mới**
+- **Cổng 1 — Đặc tả & Hợp đồng CSDL 1–1:** Đối chiếu trực tiếp tên bảng, tên cột, chữ ký RPC, Enum với schema thực tế (`supabase/migrations/` hoặc DB Staging) trước khi viết code/SQL.
+- **Cổng 2 — Phản biện Bảo mật, Hiệu năng & Plan:** Phản biện RLS, tenant isolation, index, race condition và đối chiếu Plan khớp 100% Spec trước khi triển khai.
+- **Cổng 3 — Code theo Lô & Staging-First:** Triển khai và push theo từng Lô/Đợt (tránh chạy CI lắt nhắt); mọi Migration & Edge Function mới phải kiểm chứng runtime trên **Staging / Local DB** ([STAGING_SETUP_GUIDE.md](../docs/STAGING_SETUP_GUIDE.md)) trước khi đẩy lên Production.
+- **Cổng 4 — QA Phá Lỗi Đa Tầng:** Chạy đủ 3 lớp kiểm định bổ sung ngoài unit mock: `supabase/tests/rls_and_rpc_runtime_smoke.sql`, `test/contracts/rpc_schema_live_alignment_test.dart`, và `test/e2e/five_core_commercial_flows_e2e_test.dart`.
+
 ## 3. Quy tắc Gợi ý & Nhắc Chuyển Đổi Model (Model Routing)
 Agent **không thể tự đổi model** của cuộc hội thoại chính trong giao diện người dùng (chỉ có thể chọn model cấp subagent khi gọi `invoke_subagent` hoặc điều phối worker khi người dùng chủ động chạy `/swarm`). Vì vậy, Agent **PHẢI chủ động nhắc ngắn gọn 1 dòng** ở đầu hoặc cuối pha chuyển việc mỗi khi tác vụ tiếp theo phù hợp đổi model:
 

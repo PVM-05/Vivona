@@ -55,6 +55,9 @@ jobs:
       - name: Verify zero-warning Static Analysis
         run: dart analyze --fatal-infos
 
+      - name: Run Contract & Security Alignment Gates
+        run: flutter test --no-pub test/contracts/ test/security/ test/e2e/
+
       - name: Run Full Test Suite
         run: flutter test --reporter expanded
 
