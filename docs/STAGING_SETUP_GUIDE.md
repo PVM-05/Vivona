@@ -48,4 +48,7 @@ flutter test --no-pub test/contracts/ test/security/ test/e2e/
 ```
 
 ### Bước 5: Thăng Cấp Lên Production (`vpgimjyyechhuofjghsb`)
-Chỉ sau khi Bước 1–4 đạt **100% PASS** trên Staging mới chuyển link sang `vpgimjyyechhuofjghsb` và thực hiện theo [MIGRATION_DEPLOYMENT_RUNBOOK.md](./MIGRATION_DEPLOYMENT_RUNBOOK.md).
+Chỉ sau khi Bước 1–4 đạt **100% PASS** trên Staging mới chuyển link sang `vpgimjyyechhuofjghsb`:
+1. Sao lưu bản dump Production qua Supabase Dashboard hoặc `pg_dump` trước khi đẩy thay đổi schema.
+2. Liên kết và đẩy migration đã kiểm định: `npx --yes supabase link --project-ref vpgimjyyechhuofjghsb` rồi `npx --yes supabase db push --remote --yes`.
+3. Triển khai các Edge Functions liên quan và rà soát lại bằng truy vấn chỉ đọc trong [supabase/tests/rls_and_rpc_runtime_smoke.sql](../supabase/tests/rls_and_rpc_runtime_smoke.sql).

@@ -6,7 +6,7 @@
 
 ## 1. Danh Sách RPCs Cốt Lõi Hệ Thống (53 Migrations Production)
 
-> **Lưu ý An Ninh:** Hàm thử nghiệm cũ `simulate_unified_payment` đã bị **thu hồi quyền thực thi trên Production** (chỉ giữ quyền quản trị/service). Mọi luồng thanh toán thương mại bắt buộc đi qua `sepay-webhook` (`process_sepay_webhook`), `vnpay-ipn` hoặc `record_manual_payment` / `record_manual_amenity_payment` (BQL/Kế toán xác nhận).
+> **Lưu ý An Ninh:** Hàm thử nghiệm cũ `simulate_unified_payment` đã bị **gỡ bỏ hoàn toàn khỏi cơ sở dữ liệu Production**. Mọi luồng thanh toán thương mại bắt buộc đi qua `sepay-webhook` (`process_sepay_webhook`), `vnpay-ipn` hoặc `record_manual_payment` / `record_manual_amenity_payment` (BQL/Kế toán xác nhận).
 
 | STT | Tên Stored Procedure | Quyền Hạn (RBAC & Tenant-Scoped) | Mục Đích Nghiệp Vụ |
 | :--- | :--- | :--- | :--- |
@@ -78,7 +78,7 @@ Phát hành hóa đơn hàng loạt cho toàn bộ cơ sở hoặc danh sách c�
 ---
 
 ### 2.3. RPC: `process_sepay_webhook` (Thay thế luồng thanh toán giả lập)
-Hàm `simulate_unified_payment` đã bị thu hồi quyền trên Production; giao dịch VietQR thực tế đi qua Edge Function `sepay-webhook` gọi `process_sepay_webhook(p_payload JSONB, p_api_key TEXT)` (và luồng thẻ/ví đi qua `create-vnpay-url` -> `vnpay-ipn`):
+Hàm `simulate_unified_payment` đã bị gỡ bỏ hoàn toàn khỏi cơ sở dữ liệu Production; giao dịch VietQR thực tế đi qua Edge Function `sepay-webhook` gọi `process_sepay_webhook(p_payload JSONB, p_api_key TEXT)` (và luồng thẻ/ví đi qua `create-vnpay-url` -> `vnpay-ipn`):
 - Đối chiếu bắt buộc `p_api_key` với bảng bí mật `building_payment_secrets` theo **đúng `building_id` của hóa đơn** (chống Cross-Tenant Spoofing).
 - Sử dụng `Idempotency Key` (`gateway_transaction_id`) + khóa dòng `FOR UPDATE`, hỗ trợ cộng dồn thanh toán từng phần (`PARTIAL_PAID`) và ghi Có tiền nộp thừa (`OVERPAID`) vào sổ cái căn hộ `apartment_ledger_entries`.
 - Khi thanh toán thủ công tại quầy, BQL/Kế toán sử dụng `record_manual_payment` (hóa đơn) hoặc `record_manual_amenity_payment` (tiện ích).
